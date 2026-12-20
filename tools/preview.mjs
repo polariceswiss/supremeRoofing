@@ -24,6 +24,7 @@ import { PROMPT_FIELDS, PROMPT_KEYS, PHOTO_KEYS, HOUSE_SPEC, sanitizePromptPatch
 import * as N8N from './n8n-bridge.mjs';
 import * as CRM from './crm.mjs';
 import * as NET from './network-review.mjs';
+import * as LEADS from './leads.mjs';
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -2557,6 +2558,293 @@ async function handleNetworkReview(method = 'POST') {
   return { ok: true, ...report };
 }
 
+function leadId(pre) {
+  return pre + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 4).toUpperCase();
+}
+function listLeadSessions() {
+  return Object.entries(dbState.docs)
+    .filter(([k]) => k.startsWith('leads/sessions/'))
+    .map(([k, v]) => ({ ...v, id: v.id || k.slice('leads/sessions/'.length) }))
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+}
+function listLeadCandidates(sessionId) {
+  return Object.entries(dbState.docs)
+    .filter(([k, v]) => k.startsWith('leads/candidates/') && v && v.sessionId === sessionId)
+    .map(([k, v]) => ({ ...v, id: v.id || k.slice('leads/candidates/'.length) }))
+    .sort((a, b) => String(a.company || '').localeCompare(String(b.company || '')));
+}
+function crmContactsForLeads() {
+  return CRM._internal.list(dbState, CRM._internal.PREFIX.contact);
+}
+function saveLeadCandidate(row) {
+  dbState.docs['leads/candidates/' + row.id] = row;
+  return row;
+}
+function packLeadSession(id) {
+  const session = dbState.docs['leads/sessions/' + id];
+  if (!session) return null;
+  return LEADS.packSession({ ...session, id }, listLeadCandidates(id));
+}
+
+async function runLeadHunt(session) {
+  const contacts = crmContactsForLeads();
+  const used = { perplexity: !!process.env.PERPLEXITY_API_KEY, playwright: false, fetch: false, engine: false };
+  const prompt = LEADS.researchPrompt(session.brief, session.city);
+  let parsed = [];
+  let engineNote = '';
+  try {
+    const out = await callHandler(handleAiText, { prompt, search: true, fn: 'leads', source: 'leads-session' });
+    if (out.status >= 400) throw new Error(out.json?.error || 'Research failed');
+    used.engine = true;
+    used.perplexity = used.perplexity || out.json?.provider === 'perplexity';
+    try {
+      parsed = LEADS.parseLeadJson(extractJsonObject(out.json.text || '')).map((row) => LEADS.trustPageOnly(row));
+    } catch {
+      parsed = LEADS.parseLeadJson({ candidates: [] });
+      engineNote = 'The copy engine did not return usable JSON. Paste company URLs and run Fill.';
+    }
+    for (const src of out.json.sources || []) {
+      const url = src.url || src;
+      if (!LEADS.isAllowedSourceUrl(url)) continue;
+      if (parsed.some((p) => p.sourceUrl === url || p.website === url)) continue;
+      parsed.push(LEADS.normalizeCandidate({ sourceUrl: url, website: url, sourceTitle: src.title || url }));
+    }
+  } catch (e) {
+    engineNote = e.message || 'No research API answered.';
+  }
+  for (const url of session.urls || []) {
+    if (!LEADS.isAllowedSourceUrl(url)) continue;
+    if (parsed.some((p) => p.sourceUrl === url || p.website === url)) continue;
+    parsed.push(LEADS.normalizeCandidate({ sourceUrl: url, website: url, city: session.city || 'Palatine', state: 'IL' }));
+  }
+  const gated = parsed.map((row) => LEADS.gateCandidate(row, contacts));
+  let filledN = 0;
+  for (const row of gated) {
+    if (filledN >= 6) break;
+    if (row.status !== 'needs_fill' && !(row.status === 'proposed' && (row.missing || []).length)) continue;
+    const { row: next, browse } = await LEADS.fillCandidate(row);
+    Object.assign(row, next);
+    if (browse?.via === 'playwright') used.playwright = true;
+    if (browse?.via === 'fetch') used.fetch = true;
+    if (browse?.ok) {
+      Object.assign(row, LEADS.gateCandidate(row, contacts));
+      filledN += 1;
+    } else {
+      row.phone = '';
+      row.email = '';
+      row.address = '';
+      row.status = 'skipped';
+      row.reason = 'Could not open the cited page. Not kept.';
+      row.fillError = browse?.error || 'Browse failed';
+    }
+  }
+  const at = new Date().toISOString();
+  for (const row of gated) {
+    const id = leadId('CAN-');
+    saveLeadCandidate({ ...row, id, sessionId: session.id, createdAt: at, updatedAt: at });
+  }
+  session.status = 'ready';
+  session.used = used;
+  session.note = engineNote || (gated.length ? `${gated.length} public leads. Accept only what you will call.` : 'Nothing public matched. Paste company URLs and hunt again.');
+  session.updatedAt = at;
+  dbState.docs['leads/sessions/' + session.id] = session;
+  saveDbNow();
+  return packLeadSession(session.id);
+}
+
+async function handleLeads(req, res, pathname, method) {
+  const rest = pathname.slice('/api/leads'.length) || '/';
+  if ((rest === '/' || rest === '') && method === 'GET') {
+    const sessions = listLeadSessions().map((s) => LEADS.packSession(s, listLeadCandidates(s.id)));
+    return sendJson(res, 200, {
+      sessions,
+      playwright: true,
+      perplexity: !!process.env.PERPLEXITY_API_KEY,
+      note: 'Leads need a public source. Playwright fills missing phone/email from that page. DNC still wins.',
+    });
+  }
+  if ((rest === '/' || rest === '') && method === 'POST') {
+    const body = await readJsonBody(req);
+    const brief = String(body.brief || '').trim();
+    const urls = (Array.isArray(body.urls) ? body.urls : String(body.urls || '').split(/\s+/)).map((u) => String(u || '').trim()).filter((u) => LEADS.isHttpUrl(u));
+    if (!brief && !urls.length) return sendJson(res, 400, { error: 'Write a brief (city + who to find) or paste public company URLs.' });
+    const id = leadId('SES-');
+    const at = new Date().toISOString();
+    const session = {
+      id,
+      brief: brief || 'Public company URLs pasted by Polar',
+      city: String(body.city || 'Palatine, IL').trim().slice(0, 80),
+      urls,
+      status: 'draft',
+      createdAt: at,
+      updatedAt: at,
+      note: 'Hunt has not run yet.',
+    };
+    dbState.docs['leads/sessions/' + id] = session;
+    saveDbNow();
+    if (body.run !== false) {
+      session.status = 'running';
+      dbState.docs['leads/sessions/' + id] = session;
+      saveDbNow();
+      try { return sendJson(res, 200, { ok: true, ...(await runLeadHunt(session)) }); }
+      catch (e) { return sendJson(res, 500, { error: e.message || 'Hunt failed' }); }
+    }
+    return sendJson(res, 200, { ok: true, ...packLeadSession(id) });
+  }
+  const one = rest.match(/^\/([^/]+)$/);
+  if (one && method === 'GET') {
+    const packed = packLeadSession(one[1]);
+    if (!packed) return sendJson(res, 404, { error: 'Lead session not found' });
+    return sendJson(res, 200, packed);
+  }
+  const runR = rest.match(/^\/([^/]+)\/run$/);
+  if (runR && method === 'POST') {
+    const session = dbState.docs['leads/sessions/' + runR[1]];
+    if (!session) return sendJson(res, 404, { error: 'Lead session not found' });
+    session.status = 'running';
+    session.updatedAt = new Date().toISOString();
+    dbState.docs['leads/sessions/' + session.id] = session;
+    saveDbNow();
+    try { return sendJson(res, 200, { ok: true, ...(await runLeadHunt(session)) }); }
+    catch (e) { return sendJson(res, 500, { error: e.message || 'Hunt failed' }); }
+  }
+  const fillR = rest.match(/^\/([^/]+)\/candidates\/([^/]+)\/fill$/);
+  if (fillR && method === 'POST') {
+    const row = dbState.docs['leads/candidates/' + fillR[2]];
+    if (!row || row.sessionId !== fillR[1]) return sendJson(res, 404, { error: 'Candidate not found' });
+    const { row: next, browse } = await LEADS.fillCandidate(row);
+    const gated = LEADS.gateCandidate(next, crmContactsForLeads());
+    const saved = saveLeadCandidate({ ...row, ...gated, updatedAt: new Date().toISOString(), fillError: browse?.ok ? '' : (browse?.error || '') });
+    saveDbNow();
+    return sendJson(res, 200, { ok: true, via: browse?.via || '', candidate: saved, browse: { ok: !!browse?.ok, error: browse?.error || '', url: browse?.url || '' } });
+  }
+  const accR = rest.match(/^\/([^/]+)\/candidates\/([^/]+)\/accept$/);
+  if (accR && method === 'POST') {
+    const row = dbState.docs['leads/candidates/' + accR[2]];
+    if (!row || row.sessionId !== accR[1]) return sendJson(res, 404, { error: 'Candidate not found' });
+    if (row.status === 'dnc') return sendJson(res, 409, { error: 'Do-not-contact. This number is not booked.', code: 'DNC' });
+    if (row.status === 'duplicate' && row.matchId) return sendJson(res, 200, { ok: true, already: true, contactId: row.matchId });
+    if (LEADS.digits(row.phone).length < 10) return sendJson(res, 400, { error: 'Need a public phone before Accept. Fill from the source page, or skip.' });
+    const gated = LEADS.gateCandidate(row, crmContactsForLeads());
+    if (gated.status === 'dnc') return sendJson(res, 409, { error: 'Do-not-contact. This number is not booked.', code: 'DNC' });
+    if (gated.status === 'duplicate' && gated.matchId) {
+      row.status = 'duplicate';
+      row.matchId = gated.matchId;
+      saveLeadCandidate(row);
+      saveDbNow();
+      return sendJson(res, 200, { ok: true, already: true, contactId: gated.matchId });
+    }
+    let rec;
+    try {
+      rec = CRM._internal.createContact(dbState, {
+        firstName: row.firstName || '',
+        lastName: row.lastName || '',
+        title: row.title || '',
+        role: row.role || 'property_manager',
+        company: row.company,
+        phone: row.phone,
+        email: row.email,
+        address: row.address,
+        city: row.city || 'Palatine',
+        state: row.state || 'IL',
+        tags: ['Leads'],
+        source: 'leads_session',
+        assignedTo: 'u_setter',
+      });
+    } catch (e) {
+      const code = e.code || '';
+      if (code === 'DNC' || /do-not-contact/i.test(e.message || '')) {
+        row.status = 'dnc';
+        row.reason = 'Do-not-contact. This number is not booked.';
+        saveLeadCandidate(row);
+        saveDbNow();
+        return sendJson(res, 409, { error: row.reason, code: 'DNC' });
+      }
+      return sendJson(res, e.status || 500, { error: e.message || 'Could not create contact' });
+    }
+    if (rec.source !== 'leads_session') {
+      row.status = 'duplicate';
+      row.matchId = rec.id;
+      row.updatedAt = new Date().toISOString();
+      saveLeadCandidate(row);
+      saveDbNow();
+      return sendJson(res, 200, { ok: true, already: true, contactId: rec.id });
+    }
+    row.status = 'accepted';
+    row.contactId = rec.id;
+    row.updatedAt = new Date().toISOString();
+    saveLeadCandidate(row);
+    CRM.recordEvent(dbState, {
+      kind: 'lead',
+      contactId: rec.id,
+      text: `Lead accepted from session · ${row.company} · ${row.sourceUrl || ''}`.slice(0, 240),
+      href: '/#/contacts/' + rec.id,
+    });
+    saveDbNow();
+    return sendJson(res, 200, { ok: true, contactId: rec.id, candidate: row });
+  }
+  const skipR = rest.match(/^\/([^/]+)\/candidates\/([^/]+)\/skip$/);
+  if (skipR && method === 'POST') {
+    const row = dbState.docs['leads/candidates/' + skipR[2]];
+    if (!row || row.sessionId !== skipR[1]) return sendJson(res, 404, { error: 'Candidate not found' });
+    row.status = 'skipped';
+    row.reason = 'Skipped by Polar';
+    row.updatedAt = new Date().toISOString();
+    saveLeadCandidate(row);
+    saveDbNow();
+    return sendJson(res, 200, { ok: true, candidate: row });
+  }
+  return sendJson(res, 404, { error: 'Unknown leads route' });
+}
+
+async function handleAssetRecut(req, res, id) {
+  const doc = dbState.docs[`assets/${id}`];
+  if (!doc) return sendJson(res, 404, { error: 'Asset not found', assetId: id });
+  const ap0 = dbState.docs[`approvals/${id}`];
+  if (ap0?.decision === 'discarded') return sendJson(res, 409, { error: 'Discarded pieces are not recut.' });
+  const body = await readJsonBody(req);
+  const latest = dbState.docs['network/latest'] || {};
+  const fromReview = (latest.pieces || []).find((p) => p.assetId === id) || {};
+  const issues = Array.isArray(body.issues) && body.issues.length ? body.issues.map(String) : (fromReview.issues || []);
+  const lowViewed = !!(latest.ranked?.low || []).includes(id) || body.lowViewed === true;
+  const plan = NET.recutPlan({ ...fromReview, issues, title: doc.title }, { lowViewed });
+  if (!plan.canRecut) {
+    return sendJson(res, 400, { error: 'No recut notes for this piece. Run Network reviewer, or this open is already clean.' });
+  }
+  const at = new Date().toISOString();
+  doc.promptSpec = NET.mergeRecutFields(doc.promptSpec || {}, plan);
+  doc.brief = { ...(doc.brief || {}), request: NET.mergeRecutBrief(doc.brief?.request || '', plan) };
+  doc.recut = { at, issues: plan.issues, lowViewed: plan.lowViewed, from: latest.id || '', note: plan.note, fields: Object.keys(plan.fields) };
+  doc.version = (doc.version || 1) + 1;
+  doc.updatedAt = at;
+  doc.reviewRequested = false;
+  if (ap0 && ap0.decision === 'approved') {
+    dbState.docs[`approvals/${id}`] = {
+      ...ap0,
+      decision: 'changes_requested',
+      note: 'Recut from network reviewer. New art needs approval. Nothing posts until you approve again.',
+      at,
+      by: 'polar-recut',
+    };
+  }
+  dropAssetFromQueue(id);
+  const memId = 'MEM-' + Date.now().toString(36).toUpperCase();
+  dbState.docs['memory/' + memId] = {
+    kind: 'network',
+    assetId: id,
+    title: doc.title || id,
+    text: `Recut queued: ${doc.title || id}. ${plan.note} ${plan.brief}`.slice(0, 500),
+    auto: true,
+    at,
+    by: 'polar-recut',
+  };
+  try {
+    CRM.recordEvent(dbState, { kind: 'studio', text: 'Recut from reviewer: ' + (doc.title || id), href: '/#/marketing/' + id });
+  } catch { /* */ }
+  saveDbNow();
+  return sendJson(res, 200, { ok: true, recut: doc.recut, plan, asset: packAsset(id) });
+}
+
 // ───────── Prompt direction API: per-asset media overrides, never the approved copy
 function promptDirectionOf(id, doc) {
   const spec = doc.promptSpec || {};
@@ -2601,8 +2889,9 @@ function packAsset(id) {
   const imageUrl = assetThumb(doc);
   const videoUrl = doc.videoUrl || null;
   let status = 'draft';
-  if (last && last.delivered) status = last.status === 'published' ? 'published' : 'handed_off';
-  else if (discarded) status = 'discarded';
+  if (discarded) status = 'discarded';
+  else if (doc.recut && !approved) status = 'recut';
+  else if (last && last.delivered) status = last.status === 'published' ? 'published' : 'handed_off';
   else if (queued && approved) status = 'queued';
   else if (approved) status = 'ready';
   else if (!imageUrl && !videoUrl) status = 'plan';
@@ -2643,6 +2932,8 @@ function packAsset(id) {
     enginePrompt: mediaPromptOf(asset),
     promptSpec: doc.promptSpec || {},
     referenceFileId: doc.referenceFileId || '',
+    recut: doc.recut || null,
+    briefRequest: (doc.brief && doc.brief.request) || '',
   };
 }
 
@@ -3255,6 +3546,8 @@ const server = http.createServer(async (req, res) => {
       if (renderRoute && method === 'POST') return await handleAssetRender(req, res, renderRoute[1]);
       const approveRoute = pathname.match(/^\/api\/assets\/([^/]+)\/approve$/);
       if (approveRoute && method === 'POST') return await handleAssetApprove(req, res, approveRoute[1]);
+      const recutRoute = pathname.match(/^\/api\/assets\/([^/]+)\/recut$/);
+      if (recutRoute && method === 'POST') return await handleAssetRecut(req, res, recutRoute[1]);
       const reviewRoute = pathname.match(/^\/api\/assets\/([^/]+)\/review$/);
       if (reviewRoute && method === 'POST') return handleAssetReview(res, reviewRoute[1], (await readJsonBody(req)).on !== false);
       if (method === 'POST' && pathname === '/api/engine/run') {
@@ -3291,6 +3584,7 @@ const server = http.createServer(async (req, res) => {
       if (method === 'POST' && pathname === '/api/voice/generate') return await handleVoiceGenerate(req, res, await readJsonBody(req));
       if (method === 'GET' && pathname === '/api/network/review') return sendJson(res, 200, await handleNetworkReview('GET'));
       if (method === 'POST' && pathname === '/api/network/review') return sendJson(res, 200, await handleNetworkReview('POST'));
+      if (pathname === '/api/leads' || pathname.startsWith('/api/leads/')) return await handleLeads(req, res, pathname, method);
       if (method === 'GET' && pathname === '/api/ecosystem') return sendJson(res, 200, await ecosystemSnapshot());
       if (method === 'GET' && pathname === '/api/memory') return sendJson(res, 200, { memory: listMemory(24), database: dbMap(), thinking: listThoughts(16) });
       if (method === 'POST' && pathname === '/api/week/plan') {

@@ -13,24 +13,27 @@ flowchart LR
     HTTP["tools/preview.mjs"]
     CRM["tools/crm.mjs"]
     ENG["site/js/engine.js\ngovernance · visual · 14D"]
+    LEADS["leads.mjs\nPlaywright / fetch"]
     DB[("data/db.json")]
     BLOB[("data/files blobs")]
   end
   subgraph n8nbox [n8n Docker :5678]
-    MINDS["7 minds\ntag supreme-roofing"]
+    MINDS["8 minds\ntag supreme-roofing"]
     MCP["/mcp-server/http"]
   end
   subgraph out [Outside]
     IG[Instagram]
     TT[TikTok]
     YT[YouTube]
-    DS[DeepSeek]
+    DS[DeepSeek / Perplexity]
   end
   UI --> HTTP
   HTTP --> CRM
   HTTP --> ENG
+  HTTP --> LEADS
   HTTP --> DB
   HTTP --> BLOB
+  LEADS -->|"cited public pages only"| HTTP
   HTTP -->|"webhooks + REST API key"| MINDS
   MINDS -->|"GET/POST studio HTTP"| HTTP
   MINDS --> DS
@@ -55,7 +58,7 @@ The Automation iframe does not open `:5678` raw (Firefox blocks it with XFO). St
 ### 3.1 Interface (`site/`)
 
 - `index.html` — GHL shell (sidebar, toolbar, main).
-- `js/crm-app.js` — hash routes, CRM, Marketing, queue, minds.
+- `js/crm-app.js` — hash routes, CRM, Leads, Marketing, queue, minds.
 - `js/prompt-fields.js` — 14 fields (photo, layout, voice).
 - `css/ghl.css` — light CRM + dark Marketing/Automation.
 - `book.html` — public `/book` form.
@@ -76,6 +79,8 @@ One HTTP server. Responsibilities:
 - n8n bridge (`tools/n8n-bridge.mjs`)
 - Templates (`tools/n8n-templates.mjs`)
 - n8n embed proxy
+- Lead sessions (`tools/leads.mjs` + Playwright/fetch)
+- Network review + recut
 
 ### 3.3 Book (`data/db.json`)
 
@@ -92,6 +97,7 @@ One JSON file. Relevant collections:
 | `distribution/` | Publish receipts |
 | `audit/n8n/events/` | How n8n thought |
 | `crm/contacts/` `crm/opportunities/` … | Commercial spine |
+| `leads/sessions/` `leads/candidates/` | Public hunt; Accept copies into CRM |
 
 n8n is **not** the database. It reads with `GET /api/ecosystem`, `GET /api/n8n/context`, `GET /api/n8n/digest`.
 
@@ -108,6 +114,7 @@ Install: `POST /api/n8n/automate` (**Automate** button).
 | Publisher | Publish Router | called by Studio `/api/launch/publish` |
 | Morning brief | Daily Launch Digest | `/api/n8n/digest` (cron 08:00 CT) |
 | Sales handoff | CRM Handoff | called by Studio `/api/launch/crm` |
+| Network reviewer | Network reviewer | `/api/network/review` |
 
 Week desk: Monday 07:00 CT. **Does not publish.** Polar still approves and hits Turn on.
 

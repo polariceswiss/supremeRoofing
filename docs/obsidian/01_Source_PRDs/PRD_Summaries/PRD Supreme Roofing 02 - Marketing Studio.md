@@ -48,7 +48,7 @@ Instagram, TikTok, YouTube. Caption per channel in the dock.
 
 - PNG still: built-in SR architectural compositor.
 - MP4 reel: FFmpeg + voice (ElevenLabs if a key exists, otherwise studio TTS).
-- Extra APIs: Settings → Connect APIs (OpenAI, xAI, Anthropic, Higgsfield, Runway, custom).
+- Extra APIs: **Connectors** (OpenAI, xAI, Anthropic, Higgsfield, Runway, custom/local).
 
 Jobsite reference: optional real photo.
 
@@ -57,6 +57,10 @@ Jobsite reference: optional real photo.
 - **Approve** — hash of the content. Ready for the queue or publish now.
 - **Discard** — does not post; leaves the line; memory `rejected`.
 - If copy changes afterward, it must be approved again.
+
+## Recut from reviewer
+
+Reporting → **Rebuild with these notes**. Copies reviewer notes onto fields/brief, status `recut`, opens Build. Does not auto-render. Re-approve before the queue.
 
 ## Week
 

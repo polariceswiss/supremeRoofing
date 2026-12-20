@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   scorePresentation, pickLowViewed, parseInsightsPayload,
   normalizeConnector, connectorConnected, isLocalUrl,
+  recutPlan, mergeRecutFields, mergeRecutBrief,
 } from '../tools/network-review.mjs';
 
 test('NR-01 dark open and missing thumb are watch-risk, not invented views', () => {
@@ -62,4 +63,24 @@ test('NR-05 insights JSON is parsed, never filled in', () => {
   assert.equal(rows[0].views, 90);
   assert.equal(rows[0].comments[0], 'nice roof');
   assert.deepEqual(parseInsightsPayload({ hello: true }), []);
+});
+
+test('NR-06 recut maps dark open into lighting and a brief, no invented views', () => {
+  const plan = recutPlan({ issues: ['dark_open', 'no_thumbnail'] });
+  assert.equal(plan.canRecut, true);
+  assert.ok(plan.fields.lighting);
+  assert.ok(plan.fields.composition);
+  assert.match(plan.brief, /dark/i);
+  assert.equal(/[0-9]{3,} views/.test(plan.brief), false);
+  const merged = mergeRecutFields({ lighting: 'Dusk on TPO' }, plan);
+  assert.match(merged.lighting, /Recut:/);
+  assert.match(mergeRecutBrief('TPO drain reel', plan), /RECUT FROM REVIEWER/);
+});
+
+test('NR-07 clean piece with no low-views flag is not recut', () => {
+  const plan = recutPlan({ issues: [] });
+  assert.equal(plan.canRecut, false);
+  const low = recutPlan({ issues: [] }, { lowViewed: true });
+  assert.equal(low.canRecut, true);
+  assert.match(low.brief, /first second/i);
 });

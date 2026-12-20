@@ -18,7 +18,7 @@ The app is in English. Button names match the screen.
 Date: December 20, 2026.
 
 Always open: http://127.0.0.1:9920/  
-If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=20` to the URL.
+If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=24` to the URL.
 
 Hub: [[Supreme Roofing Index]] · Module: [[Module - Supreme Roofing Studio]]
 
@@ -32,6 +32,7 @@ One place for:
 2. The **studio** for pieces (Plan, Build, Approve).
 3. The **posting queue** with a Chicago timer.
 4. The **marketing minds** team in n8n (tag `supreme-roofing`).
+5. **Lead sessions** that find public commercial accounts (research API + Playwright).
 
 The book is on this machine: `studio/data/db.json`. n8n is not the database; it asks Studio over HTTP.
 
@@ -43,7 +44,7 @@ The book is on this machine: `studio/data/db.json`. n8n is not the database; it 
 
 1. Studio: in the `studio` folder, `node tools/preview.mjs` → port **9920**.
 2. n8n: Docker on **5678**. The green **n8n live** dot at top right confirms API + network.
-3. Settings → Connect APIs: DeepSeek (copy), n8n API key, Publish Router. Test.
+3. **Connectors**: DeepSeek (copy), optional Perplexity (lead hunt), n8n API key, Publish Router. Test.
 
 If n8n is down you can still Plan/Build locally; there will be no live publish and no Automate.
 
@@ -57,13 +58,14 @@ If n8n is down you can still Plan/Build locally; there will be no live publish a
 | Conversations | Threads (log only) |
 | Calendars | Inspections |
 | Contacts | Records. DNC always wins |
+| **Leads** | Hunt public companies; Accept into CRM |
 | Opportunities | New Lead → Won/Lost |
 | **Marketing** | Week, Plan/Build, pieces |
 | **Automation** | Marketing minds + n8n canvas |
 | Sites | `/book` form |
 | Reputation | Ask for a review (opens Google Search; no GBP) |
 | Reporting | Real counts |
-| Settings | APIs |
+| Connectors | Keys, n8n, custom/local APIs |
 
 ---
 
@@ -129,8 +131,11 @@ Then open **Automation** (title **Marketing minds**):
 | Publisher | IG / TT / YT |
 | Morning brief | 08:00 CT daily brief |
 | Sales handoff | Note to the CRM |
+| Network reviewer | Craft score and issues. Does not invent views |
 
 Click a card: the n8n canvas is **that** mind. Right rail: how it talks, memory, DB file, MCP, last thoughts.
+
+Reporting → **Rebuild with these notes** applies reviewer notes to the piece (Recut) and opens Build. Approve again before the queue. It does not auto-render.
 
 **Run floor chief** (bottom): type a brief and fire the orchestrator.
 
@@ -150,16 +155,23 @@ Click a card: the n8n canvas is **that** mind. Right rail: how it talks, memory,
 
 ## 9. CRM and inspections
 
-- **+ Add** → Contact or Inspection.
+- **+ Add** → Contact, **Lead session**, or Inspection.
 - Setter outcome: only **Yes — inspection** books.
 - **Do not contact** = DNC. Wins against everything.
 - `/book` (Sites) is the public form. DNC phone → error, nothing is created.
 
+### Lead session
+
+1. Open **Leads**.
+2. City + brief (who to find). Optional public company URLs.
+3. **Hunt leads**. Playwright/fetch fills missing phone/email from the cited page.
+4. **Accept into CRM** only with a public phone. Skip the rest. DNC wins.
+
 ---
 
-## 10. Settings
+## 10. Connectors
 
-Connect → Test. Keys never leave this machine.
+Connect → Test. Keys never leave this machine. Custom/local chat APIs can be added here.
 
 Minimum for live marketing: DeepSeek (or another copy engine), n8n API key, n8n Publish Router webhook (Automate wires it). Meta / TikTok / YouTube tokens: in n8n.
 
@@ -169,7 +181,8 @@ Minimum for live marketing: DeepSeek (or another copy engine), n8n API key, n8n 
 
 | Symptom | Look at |
 |---------|---------|
-| n8n grey | Docker 5678. Settings → n8n API Test |
+| n8n grey | Docker 5678. Connectors → n8n API Test |
+| Hunt returns nothing | Connectors: Perplexity or copy engine. Paste company URLs |
 | Plan does not fill fields | Plan mode. Prompt Architect wired. DeepSeek Test |
 | Build with no image | Provider connected. FFmpeg for MP4 |
 | Add to posting queue grey | Approve first. Is it discarded? |

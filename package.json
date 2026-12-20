@@ -1,1 +1,8 @@
-{"type":"module","private":true,"name":"supreme-studio"}
+{
+  "type": "module",
+  "private": true,
+  "name": "supreme-studio",
+  "dependencies": {
+    "playwright": "^1.66.1"
+  }
+}

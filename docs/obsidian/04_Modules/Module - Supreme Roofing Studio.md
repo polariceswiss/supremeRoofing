@@ -19,7 +19,7 @@ coding_relevance: high
 
 # Module — Supreme Roofing Studio
 
-Location OS for **Supreme Roofing LLC** (commercial roofing, Palatine IL). GHL-shaped SPA + piece engine + Chicago posting queue + seven n8n minds.
+Location OS for **Supreme Roofing LLC** (commercial roofing, Palatine IL). GHL-shaped SPA + piece engine + Chicago posting queue + eight n8n minds + lead sessions.
 
 Hub: [[Supreme Roofing Index]] · Blueprint: [[Blueprint - Supreme Roofing Studio]] · Manual: [[Supreme Roofing User Manual]]
 
@@ -43,7 +43,9 @@ Launch: `node tools/preview.mjs` from `studio`.
 | `tools/preview.mjs` | App + API + queue scheduler + ecosystem + Automate |
 | `tools/crm.mjs` | Commercial spine |
 | `tools/n8n-bridge.mjs` | REST + tag gate |
-| `tools/n8n-templates.mjs` | Seven mind templates |
+| `tools/n8n-templates.mjs` | Eight mind templates |
+| `tools/leads.mjs` | Lead hunt + Playwright/fetch fill |
+| `tools/network-review.mjs` | Network reviewer + recut helpers |
 | `site/index.html` | GHL shell |
 | `site/js/crm-app.js` | Hash routes, Marketing, queue, minds |
 | `site/js/prompt-fields.js` | 14 fields |
@@ -52,7 +54,7 @@ Launch: `node tools/preview.mjs` from `studio`.
 | `data/db.json` | The book |
 | `studio/.env` | Keys — never commit, never paste in chat |
 
-## Seven minds (n8n)
+## Eight minds (n8n)
 
 Install: Marketing / Queue / Automation → **Automate** → `POST /api/n8n/automate`.
 
@@ -65,6 +67,7 @@ Install: Marketing / Queue / Automation → **Automate** → `POST /api/n8n/auto
 | Publisher | IG / TT / YT | LinkedIn / FB / TG |
 | Morning brief | 08:00 CT digest | Invent metrics |
 | Sales handoff | SDR note onto CRM spine | SMS |
+| Network reviewer | Craft score, issues | Invent views |
 
 Studio → n8n: REST `X-N8N-API-KEY` + production webhooks.  
 n8n → Studio: `STUDIO_PUBLIC_URL` (`http://host.docker.internal:9920` from Docker).

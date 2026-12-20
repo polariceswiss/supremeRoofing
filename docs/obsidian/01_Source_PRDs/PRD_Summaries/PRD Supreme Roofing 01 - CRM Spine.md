@@ -15,7 +15,7 @@ source: Desktop Supreme Roofing\studio\docs\prd\01-crm-spine.md
 # PRD 01 — CRM spine
 
 **Status:** shipped  
-**Code:** `tools/crm.mjs` · `/api/crm/*` · UI `#/dashboard` … `#/opportunities`  
+**Code:** `tools/crm.mjs` · `/api/crm/*` · UI `#/dashboard` … `#/opportunities` · `#/leads`  
 Hub: [[Supreme Roofing Index]] · Product: [[PRD Supreme Roofing 00 - Product]]
 
 ## Problem
@@ -38,6 +38,10 @@ Only **Yes — inspection** moves to Inspection Booked and creates an appointmen
 - Ambiguous scope → do not contact.
 - `/book` with a DNC phone → HTTP 409.
 - No Twilio SMS or Gmail send. Conversations **logs**.
+
+## Lead sessions
+
+`#/leads` hunts public commercial accounts. Accept creates `source: leads_session`. See [[PRD Supreme Roofing 06 - Lead Sessions]].
 
 ## Public intake
 

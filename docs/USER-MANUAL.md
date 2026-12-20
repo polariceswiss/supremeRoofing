@@ -5,7 +5,7 @@ The app is in English. This manual names buttons as they appear on screen.
 Date: December 20, 2026.
 
 Always open: http://127.0.0.1:9920/  
-If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=20` to the URL.
+If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=24` to the URL.
 
 ---
 
@@ -17,6 +17,7 @@ One place for:
 2. The **studio** for pieces (Plan, Build, Approve).
 3. The **posting queue** with a Chicago timer.
 4. The **marketing minds** team in n8n (tag `supreme-roofing`).
+5. **Lead sessions** that find public commercial accounts (research API + Playwright).
 
 The book is on this machine: `studio/data/db.json`. n8n is not the database; it asks Studio over HTTP.
 
@@ -28,7 +29,7 @@ The book is on this machine: `studio/data/db.json`. n8n is not the database; it 
 
 1. Studio: in the `studio` folder, `node tools/preview.mjs` → port **9920**.
 2. n8n: Docker on **5678**. The green **n8n live** dot at top right confirms API + network.
-3. Settings → Connect APIs: DeepSeek (copy), n8n API key, Publish Router. Test.
+3. **Connectors**: DeepSeek (copy), optional Perplexity (lead hunt), n8n API key, Publish Router. Test.
 
 If n8n is down you can still Plan/Build locally; there will be no live publish and no Automate.
 
@@ -42,13 +43,14 @@ If n8n is down you can still Plan/Build locally; there will be no live publish a
 | Conversations | Threads (log only) |
 | Calendars | Inspections |
 | Contacts | Records. DNC always wins |
+| **Leads** | Hunt public companies; Accept into CRM |
 | Opportunities | New Lead → Won/Lost |
 | **Marketing** | Week, Plan/Build, pieces |
 | **Automation** | Marketing minds + n8n canvas |
 | Sites | `/book` form |
 | Reputation | Ask for a review (opens Google Search; no GBP) |
 | Reporting | Real counts |
-| Settings | APIs |
+| Connectors | Keys, n8n, custom/local APIs |
 
 ---
 
@@ -114,8 +116,11 @@ Then open **Automation** (title **Marketing minds**):
 | Publisher | IG / TT / YT |
 | Morning brief | 08:00 CT daily brief |
 | Sales handoff | Note to the CRM |
+| Network reviewer | Craft score and issues. Does not invent views |
 
 Click a card: the n8n canvas is **that** mind. On the right: how it talks, memory, DB file, MCP, last thoughts.
+
+Reporting → **Rebuild with these notes** applies reviewer notes to the piece (Recut) and opens Build. Approve again before the queue. It does not auto-render.
 
 **Run floor chief** (bottom): type a brief and fire the orchestrator.
 
@@ -135,16 +140,27 @@ Click a card: the n8n canvas is **that** mind. On the right: how it talks, memor
 
 ## 9. CRM and inspections
 
-- **+ Add** → Contact or Inspection.
+- **+ Add** → Contact, **Lead session**, or Inspection.
 - Setter outcome: only **Yes — inspection** books.
 - **Do not contact** = DNC. Wins against everything.
 - `/book` (Sites) is the public form. DNC phone → error, nothing is created.
 
+### Lead session
+
+1. Open **Leads** (or + Add → Lead session).
+2. City (default Palatine, IL) and a brief: who to find.
+3. Optional: paste public company URLs.
+4. **Hunt leads**. The search/copy API proposes names with a source URL. Playwright (or fetch) opens that page to fill missing phone/email/address.
+5. **Fill from page** if a field is still empty. **Accept into CRM** only when a public phone is present. **Skip** the rest.
+6. Do-not-contact and numbers already in the book are not created again.
+
+Studio does not invent phones or scrape LinkedIn / Facebook / Maps.
+
 ---
 
-## 10. Settings
+## 10. Connectors
 
-Connect → Test. Keys never leave this machine.
+Connect → Test. Keys never leave this machine. Custom/local chat APIs can be added here.
 
 Minimum for live marketing:
 
@@ -160,7 +176,9 @@ Meta / TikTok / YouTube tokens: in n8n. You do not need to paste them into Studi
 
 | Symptom | Look at |
 |---|---|
-| n8n grey | Docker 5678. Settings → n8n API Test |
+| n8n grey | Docker 5678. Connectors → n8n API Test |
+| Hunt returns nothing | Connectors: Perplexity or another copy engine. Paste company URLs and Hunt again |
+| Fill from page empty | The cited page has no public phone/email. Skip or paste another URL |
 | Plan does not fill fields | Plan mode. Prompt Architect wired. DeepSeek Test |
 | Build with no image | Provider connected. FFmpeg for MP4 |
 | Add to posting queue grey | Approve first. Is it discarded? |

@@ -2,7 +2,7 @@
 
 **Status:** shipped  
 **UI:** `#/marketing` · `#/marketing/:assetId`  
-**API:** `/api/desk/run`, `/api/assets/:id/prompt`, `/api/assets/:id/render`, `/api/assets/:id/approve`
+**API:** `/api/desk/run`, `/api/assets/:id/prompt`, `/api/assets/:id/render`, `/api/assets/:id/approve`, `/api/assets/:id/recut`
 
 ## Problem
 
@@ -33,7 +33,7 @@ Instagram, TikTok, YouTube. Caption per channel in the dock.
 
 - PNG still: built-in SR architectural compositor.
 - MP4 reel: FFmpeg + voice (ElevenLabs if a key exists, otherwise studio TTS).
-- Extra APIs: Settings → Connect APIs (OpenAI, xAI, Anthropic, Higgsfield, Runway, custom).
+- Extra APIs: **Connectors** (OpenAI, xAI, Anthropic, Higgsfield, Runway, custom/local).
 
 Jobsite reference: optional real photo.
 
@@ -42,6 +42,10 @@ Jobsite reference: optional real photo.
 - **Approve** — hash of the content. Ready for the queue or publish now.
 - **Discard** — does not post; leaves the line; memory `rejected`.
 - If copy changes afterward, it must be approved again.
+
+## Recut from reviewer
+
+Reporting → **Rebuild with these notes** (when the Network reviewer left issues or low views). `POST /api/assets/:id/recut` copies reviewer notes onto the 14 fields and brief, sets status `recut`, drops the piece from the queue, and opens Marketing in **Build**. It does **not** run FFmpeg by itself. Approve again before the queue.
 
 ## Week
 

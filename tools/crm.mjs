@@ -872,6 +872,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
       else if (smart === 'demo') rows = rows.filter((c) => (c.tags || []).includes('Demo'));
       else if (smart === 'inbox') rows = rows.filter((c) => (c.tags || []).includes('Studio inbox'));
       else if (smart === 'web') rows = rows.filter((c) => c.source === 'web_form');
+      else if (smart === 'leads') rows = rows.filter((c) => c.source === 'leads_session' || (c.tags || []).includes('Leads'));
       else if (smart === 'review') {
         rows = rows.filter((c) => {
           const st = packContact(db, c)?.opportunity?.stage;

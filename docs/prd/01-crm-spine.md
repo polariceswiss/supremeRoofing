@@ -24,6 +24,10 @@ Only **Yes — inspection** moves to Inspection Booked and creates an appointmen
 - `/book` with a DNC phone → HTTP 409.
 - No Twilio SMS or Gmail send. Conversations **logs**.
 
+## Lead sessions
+
+`#/leads` hunts public commercial accounts (research API + Playwright/fetch on the cited page). **Accept into CRM** creates a contact `source: leads_session` (smart filter **Lead sessions**) and a New Lead opportunity. DNC and duplicate phones are not booked. See [PRD 06](06-leads.md).
+
 ## Public intake
 
 `GET /book` and `POST /api/v1/inspections` create a contact + Inspection Booked opportunity + appointment. No API key on the public form.

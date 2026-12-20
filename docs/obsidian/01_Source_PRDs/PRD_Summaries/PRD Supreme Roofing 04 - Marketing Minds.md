@@ -24,7 +24,7 @@ Hub: [[Supreme Roofing Index]] · Module: [[Module - Supreme Roofing Studio]]
 
 n8n already had Supreme Roofing workflows, but the operator could not see a **team**, did not know which mind does what, and had no button to create and wire them.
 
-## Team (7)
+## Team (8)
 
 | Mind | Does | Does not |
 |------|------|----------|
@@ -35,6 +35,7 @@ n8n already had Supreme Roofing workflows, but the operator could not see a **te
 | Publisher | IG / TT / YT | LinkedIn/FB/TG |
 | Morning brief | 08:00 CT daily brief | Invent metrics |
 | Sales handoff | SDR note onto the spine | SMS |
+| Network reviewer | Craft score, issues, low-view flag | Invent view counts |
 
 All carry tag `supreme-roofing`. The bridge rejects anything else.
 

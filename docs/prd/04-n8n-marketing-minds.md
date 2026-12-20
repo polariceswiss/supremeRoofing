@@ -9,7 +9,7 @@
 
 n8n already had Supreme Roofing workflows, but the operator could not see a **team**, did not know which mind does what, and had no button to create and wire them.
 
-## Team (7)
+## Team (8)
 
 | Mind | Does | Does not |
 |---|---|---|
@@ -20,6 +20,7 @@ n8n already had Supreme Roofing workflows, but the operator could not see a **te
 | Publisher | IG / TT / YT | LinkedIn/FB/TG |
 | Morning brief | 08:00 CT daily brief | Invent metrics |
 | Sales handoff | SDR note onto the spine | SMS |
+| Network reviewer | Craft score, issues, low-view flag | Invent view counts; recut is Polar’s button |
 
 All carry tag `supreme-roofing`. The bridge rejects anything else.
 
@@ -49,7 +50,7 @@ Automation opens `/n8n-live/workflow/:id?embed=1` for the selected mind. Right r
 
 ## Acceptance
 
-- [x] Seven cards. Missing vs Live vs Off.
+- [x] Eight cards. Missing vs Live vs Off.
 - [x] Week desk exists and is tagged.
 - [x] Automate does not publish.
 - [x] Isolation by tag.

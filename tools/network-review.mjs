@@ -474,3 +474,106 @@ export function memoryLinesFromReview(report) {
   }
   return lines.slice(0, 8);
 }
+
+const FIELD_MAX = { voice: 620, headline: 110, cta: 52, kicker: 40 };
+
+export const ISSUE_RECUT = {
+  dark_open: {
+    field: 'lighting',
+    fieldText: 'First frame must be readable on a phone: lift exposure, no black or near-black open. Cool Palatine morning light on the membrane.',
+    brief: 'The video opens too dark. Start on a lit roof detail, not a black frame.',
+  },
+  no_thumbnail: {
+    field: 'composition',
+    fieldText: 'Cover still must read at thumbnail size: one large roof detail, high contrast, subject fills the lower two-thirds.',
+    brief: 'There is no usable thumbnail. Compose a still that names the roof at a glance.',
+  },
+  weak_hook: {
+    field: 'voice',
+    fieldText: 'First spoken line names the roof action (TPO drain, seam, flashing). No greeting. Hook in under two seconds.',
+    extraField: 'headline',
+    extraText: 'Name the roof detail in the first words.',
+    brief: 'The hook is weak. Open by naming the roof detail, not a greeting.',
+  },
+  no_license: {
+    field: 'voice',
+    fieldText: 'Closer speaks IL #104.018326 once. Do not invent warranties, ratings, or job counts.',
+    brief: 'License is missing from the spoken closer. Add IL #104.018326. Invent nothing else.',
+  },
+  too_short: {
+    field: 'voice',
+    fieldText: 'Hold the roof detail 12 to 20 seconds. One action, then the inspection ask.',
+    brief: 'The piece is too short to read. Hold the detail longer.',
+  },
+  too_long: {
+    field: 'voice',
+    fieldText: 'One action only. Cut under 45 seconds. End on the free inspection ask.',
+    brief: 'The piece runs long. Cut to one roof action.',
+  },
+  no_voiceover: {
+    field: 'voice',
+    fieldText: 'Spoken hook over the open frame: name the roof detail, then the free inspection.',
+    brief: 'There is no voiceover. Write a spoken hook for the open.',
+  },
+  flat_open: {
+    field: 'camera',
+    fieldText: 'The first moving beat must differ from the cover still: push into the drain, seam or flashing. Do not hold a frozen poster.',
+    brief: 'The open matches the thumb too closely. Move into the detail on beat one.',
+  },
+};
+
+export function recutPlan(piece = {}, opts = {}) {
+  const issues = [...new Set((Array.isArray(piece.issues) ? piece.issues : []).map(String).filter(Boolean))];
+  const lowViewed = !!opts.lowViewed;
+  const fieldBits = {};
+  const briefs = [];
+  const add = (key, text) => {
+    if (!key || !text) return;
+    (fieldBits[key] ||= []);
+    if (!fieldBits[key].includes(text)) fieldBits[key].push(text);
+  };
+  for (const issue of issues) {
+    const row = ISSUE_RECUT[issue];
+    if (!row) continue;
+    briefs.push(row.brief);
+    add(row.field, row.fieldText);
+    if (row.extraField) add(row.extraField, row.extraText);
+  }
+  if (lowViewed) {
+    briefs.push('This post sits below the others we can actually count. Open on the roof action in the first second. Do not write a view count in the copy.');
+    add('composition', 'First second must show the roof action large enough to read on a silent phone.');
+  }
+  const fields = {};
+  for (const [k, lines] of Object.entries(fieldBits)) {
+    fields[k] = lines.join(' ').slice(0, FIELD_MAX[k] || 1200);
+  }
+  return {
+    issues,
+    lowViewed,
+    fields,
+    brief: briefs.join(' '),
+    note: briefs.length ? `Recut: ${(issues.length ? issues : ['low_views']).join(', ')}.` : 'No craft issues to recut.',
+    canRecut: briefs.length > 0,
+  };
+}
+
+export function mergeRecutFields(spec = {}, plan = {}) {
+  const next = { ...(spec || {}) };
+  for (const [k, v] of Object.entries(plan.fields || {})) {
+    const recut = String(v || '').trim();
+    if (!recut) continue;
+    const max = FIELD_MAX[k] || 1200;
+    const prev = String(next[k] || '').trim();
+    if (!prev) next[k] = recut.slice(0, max);
+    else if (prev.includes(recut.slice(0, Math.min(40, recut.length)))) next[k] = prev.slice(0, max);
+    else next[k] = `${prev}\nRecut: ${recut}`.slice(0, max);
+  }
+  return next;
+}
+
+export function mergeRecutBrief(prev, plan) {
+  const block = `RECUT FROM REVIEWER\n${String(plan?.brief || '').trim()}`.trim();
+  if (!plan?.canRecut || block === 'RECUT FROM REVIEWER') return String(prev || '').trim();
+  const base = String(prev || '').replace(/\n*RECUT FROM REVIEWER[\s\S]*$/i, '').trim();
+  return (base ? `${base}\n\n${block}` : block).slice(0, 4000);
+}

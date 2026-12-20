@@ -27,6 +27,8 @@ Keys: `studio/.env` (do not version).
 
 n8n does not clone this file. It asks.
 
+Lead sessions: `leads/sessions/*` and `leads/candidates/*`. Accept copies into `crm/contacts/*`.
+
 ## Memory
 
 Collection `memory/MEM-*`:

@@ -23,7 +23,7 @@ Supreme Roofing LLC (Palatine, IL) needs an office OS: capture commercial inspec
 
 ## What it is
 
-A GHL-shaped studio + piece engine + Chicago-timer queue + seven n8n minds. One book (`data/db.json`). One brand.
+A GHL-shaped studio + piece engine + Chicago-timer queue + eight n8n minds + lead sessions. One book (`data/db.json`). One brand.
 
 ## Users
 
@@ -48,7 +48,7 @@ Funnel builder, payments, connected Google Business. Live transactional SMS/emai
 
 ## Surfaces
 
-See [[Supreme Roofing Index]]. Marketing and Automation are the creative core. Dashboard–Opportunities are the commercial spine. Sites is `/book`. Settings is the API panel.
+See [[Supreme Roofing Index]]. Marketing and Automation are the creative core. Dashboard–Opportunities are the commercial spine. **Leads** hunts public accounts. Sites is `/book`. **Connectors** is the API panel.
 
 ## Acceptance
 

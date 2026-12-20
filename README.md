@@ -36,7 +36,7 @@ Start at **[docs/INDEX.md](docs/INDEX.md)**.
 |---|---|
 | [User manual](docs/USER-MANUAL.md) | Operator. Word: [USER-MANUAL.docx](docs/USER-MANUAL.docx) |
 | [Blueprint](docs/BLUEPRINT.md) | Architecture |
-| [PRDs](docs/prd/) | Product, CRM, Marketing, Queue, n8n minds, data |
+| [PRDs](docs/prd/) | Product, CRM, Marketing, Queue, n8n minds, data, leads |
 | [Obsidian pack](docs/obsidian/) | Vault notes |
 
 UI is English. Do not run this against Supreme Adjusting Marketing AI (9910/9911).
@@ -46,5 +46,5 @@ UI is English. Do not run this against Supreme Adjusting Marketing AI (9910/9911
 ## Tests
 
 ```bash
-node --test tests/core.test.mjs tests/visual.test.mjs tests/crm.test.mjs tests/network-review.test.mjs
+node --test tests/core.test.mjs tests/visual.test.mjs tests/crm.test.mjs tests/network-review.test.mjs tests/leads.test.mjs
 ```

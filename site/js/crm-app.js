@@ -37,6 +37,7 @@ const ICONS = {
   sites: '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 4h16v16H4zm2 4h12v10H6z"/></svg>',
   reputation: '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2l2.4 7.4H22l-6 4.6 2.3 7-6.3-4.6L5.7 21 8 14 2 9.4h7.6z"/></svg>',
   reporting: '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 20V10h3v10zm6 0V4h3v16zm6 0v-7h3v7z"/></svg>',
+  leads: '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5.25-7 13-7 13S5 14.25 5 9a7 7 0 0 1 7-7zm0 9.5A2.5 2.5 0 1 0 9.5 9 2.5 2.5 0 0 0 12 11.5z"/></svg>',
 };
 
 const NAV = [
@@ -44,6 +45,7 @@ const NAV = [
   ['conversations', 'Conversations'],
   ['calendars', 'Calendars'],
   ['contacts', 'Contacts'],
+  ['leads', 'Leads'],
   ['opportunities', 'Opportunities'],
   ['marketing', 'Marketing'],
   ['automation', 'Automation'],
@@ -84,6 +86,18 @@ function goMkt(id) {
   const next = id ? '#/marketing/' + encodeURIComponent(id) : '#/marketing';
   if (location.hash === next) viewMarketing();
   else location.hash = next;
+}
+
+async function recutPiece(id, issues, lowViewed) {
+  const out = await api(`/api/assets/${encodeURIComponent(id)}/recut`, {
+    method: 'POST',
+    body: { issues: issues || [], lowViewed: !!lowViewed },
+  });
+  state.mktMode = 'build';
+  if (out.asset?.briefRequest) state.prodReq = out.asset.briefRequest;
+  toast(out.plan?.note || 'Recut notes are on the piece');
+  goMkt(id);
+  return out;
 }
 
 function goAuto() {
@@ -127,6 +141,7 @@ function statusLabel(st) {
   if (x === 'plan') return 'Plan';
   if (x === 'discarded') return 'Discarded';
   if (x === 'review') return 'Review';
+  if (x === 'recut') return 'Recut';
   if (x === 'publishing') return 'Publishing';
   return 'Draft';
 }
@@ -301,6 +316,7 @@ async function render() {
   if (v === 'dashboard') return viewDashboard();
   if (v === 'contacts' && state.id) return viewContact(state.id);
   if (v === 'contacts') return viewContacts();
+  if (v === 'leads') return viewLeads();
   if (v === 'conversations') return viewConversations();
   if (v === 'calendars') return viewCalendar();
   if (v === 'opportunities') return viewOpps();
@@ -384,7 +400,7 @@ async function viewContacts() {
     </div>
     <div class="layout">
       <div class="smart">
-        ${[['all', 'All contacts'], ['booked', 'Inspection booked'], ['web', 'Web form'], ['review', 'Review ready'], ['dnc', 'Do-not-contact'], ['demo', 'Demo'], ['inbox', 'Studio inbox']].map(([k, l]) => `<button type="button" data-smart="${k}" class="${state.smart === k ? 'on' : ''}">${l}</button>`).join('')}
+        ${[['all', 'All contacts'], ['leads', 'Lead sessions'], ['booked', 'Inspection booked'], ['web', 'Web form'], ['review', 'Review ready'], ['dnc', 'Do-not-contact'], ['demo', 'Demo'], ['inbox', 'Studio inbox']].map(([k, l]) => `<button type="button" data-smart="${k}" class="${state.smart === k ? 'on' : ''}">${l}</button>`).join('')}
       </div>
       <table class="ghl">
         <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Property</th><th>Tags</th><th>Stage</th></tr></thead>
@@ -927,10 +943,11 @@ function bindStudioRun(sel, kind) {
 }
 
 async function viewMarketing() {
-  const [pack, cfg, eco] = await Promise.all([
+  const [pack, cfg, eco, rev] = await Promise.all([
     api('/api/assets?limit=40'),
     api('/api/config').catch(() => ({ providers: [] })),
     api('/api/ecosystem').catch(() => ({ pills: [], week: { days: [] }, how: [] })),
+    api('/api/network/review').catch(() => null),
   ]);
   const items = pack.assets || [];
   if (state.assetId && !items.some((a) => a.id === state.assetId)) state.assetId = '';
@@ -956,6 +973,7 @@ async function viewMarketing() {
   if (!mediaApis.some((p) => p.id === state.mktProvider)) state.mktProvider = 'photoreal_ai';
   const byId = Object.fromEntries(items.map((a) => [a.id, a]));
   const rails = railState();
+  if (sel?.briefRequest && !state.prodReq) state.prodReq = sel.briefRequest;
   const chs = ['instagram', 'tiktok', 'youtube'].map((c) => `<button type="button" class="st-ch ${ch === c ? 'on' : ''}" data-ch="${c}">${c === 'instagram' ? 'Instagram' : c === 'tiktok' ? 'TikTok' : 'YouTube'}</button>`).join('');
   const kindSel = `<select id="prodKind"><option value="png" ${kind === 'png' ? 'selected' : ''}>PNG still</option><option value="mp4" ${kind === 'mp4' ? 'selected' : ''}>MP4 reel</option></select>`;
   const provSel = `<select id="prodProvider">${mediaApis.map((p) => `<option value="${esc(p.id)}" ${state.mktProvider === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
@@ -976,14 +994,23 @@ async function viewMarketing() {
     </div>
     <button class="btn primary st-create" id="prodGo">${runLabel}</button>
     <p class="st-note"><a href="#/connectors">Connectors</a> · ${mediaApis.filter((p) => !p.builtIn).length} extra connectors on</p>`;
+  const reviewed = sel ? (rev?.pieces || []).find((p) => p.assetId === sel.id) : null;
+  const recutReady = !!(reviewed && ((reviewed.issues || []).length || (rev?.ranked?.low || []).includes(sel?.id)));
+  const recutBanner = sel?.recut ? `<div class="st-recut">
+      <em>Recut from reviewer</em>
+      <p>${esc(sel.recut.note || 'Notes are in the 14 fields and the brief.')}</p>
+      <small>Build composes new art. The old post stays as a receipt. Approve again before the queue will take it.</small>
+    </div>` : '';
   const workHtml = `
     <div class="st-composer">
       ${!sel ? `<p class="st-sub">${(eco.how || []).map((h) => `<b>${esc(h.step)}</b>`).join(' · ') || 'Plan · Build · Approve · Queue · Automate'}</p>
         <p class="st-note">Approve pieces, then Automate installs the n8n team and lines up the week. Nothing live-posts until you turn the queue on.</p>` : ''}
-      <div class="st-kicker">${planned ? 'Plan ready' : built ? 'Rebuild' : 'New piece'}</div>
-      <h2>${sel ? (built ? 'Rebuild this piece' : 'Finish the plan') : 'What do you want to make?'}</h2>
+      ${recutBanner}
+      <div class="st-kicker">${sel?.recut ? 'Recut' : planned ? 'Plan ready' : built ? 'Rebuild' : 'New piece'}</div>
+      <h2>${sel ? (sel.recut ? 'Rebuild with reviewer notes' : built ? 'Rebuild this piece' : 'Finish the plan') : 'What do you want to make?'}</h2>
       ${sel && !built ? `<div class="st-summary">${esc(sel.memorable || sel.headline || `${filledN} of 14 fields written. Select Build to compose art.`)}</div>` : ''}
       ${controls}
+      ${recutReady && !sel?.recut ? `<button type="button" class="btn ghost st-recut-go" id="btnRecutHere">Rebuild with these notes</button>` : ''}
     </div>`;
   $('main').innerHTML = `
     <div class="studio ${rails.q ? '' : 'q-off'} ${rails.d ? '' : 'd-off'}">
@@ -1095,6 +1122,13 @@ async function viewMarketing() {
   };
   const cp = $('btnCopyPub');
   if (cp) cp.onclick = () => copyText(curlPublish(sel.id, state.mktCh, true));
+  const recutHere = $('btnRecutHere');
+  if (recutHere && sel) recutHere.onclick = async () => {
+    recutHere.disabled = true;
+    try {
+      await recutPiece(sel.id, reviewed?.issues || [], (rev?.ranked?.low || []).includes(sel.id));
+    } catch (err) { toast(err.message); recutHere.disabled = false; }
+  };
   bindRails($('main').querySelector('.studio'));
   if (!sel) queueMicrotask(() => $('prodReq')?.focus());
 }
@@ -1452,7 +1486,11 @@ function reviewPanelHtml(rev) {
   }
   const s = rev.summary;
   const pieces = rev.pieces || [];
+  const lowSet = new Set(rev.ranked?.low || []);
   const issueLabel = { dark_open: 'Dark open', no_thumbnail: 'No thumb', weak_hook: 'Weak hook', no_license: 'No license', too_short: 'Too short', too_long: 'Too long', no_voiceover: 'No voice', flat_open: 'Flat open' };
+  const viewsHint = (s.viewsKnown || 0) === 0
+    ? `<p class="muted" style="padding:0 16px 8px">Views stay unknown until a YouTube key or insights connector answers. <a href="#/connectors">Connectors</a></p>`
+    : '';
   return `<div class="card" style="margin-bottom:12px">
     <h2>Network reviewer</h2>
     <p class="muted" style="padding:12px 16px 0">${esc(rev.note || '')} · ${fmtWhen(rev.at)}</p>
@@ -1463,10 +1501,13 @@ function reviewPanelHtml(rev) {
       <div class="stat"><span>Watch risk</span><b>${s.watchRisk || 0}</b></div>
       <div class="stat"><span>Sentiment</span><b>${esc(s.sentiment || 'unavailable')}</b></div>
     </div>
+    ${viewsHint}
     <div class="toolbar" style="padding:8px 16px 10px"><button class="btn primary" id="runRev">Run again</button></div>
     <div class="rev-grid">
-      ${pieces.map((p) => `
-        <article class="rev-card ${p.watchRisk ? 'risk' : ''} ${p.viewsKnown && (rev.ranked?.low || []).includes(p.assetId) ? 'low' : ''}">
+      ${pieces.map((p) => {
+        const low = p.viewsKnown && lowSet.has(p.assetId);
+        const can = (p.issues || []).length || low;
+        return `<article class="rev-card ${p.watchRisk ? 'risk' : ''} ${low ? 'low' : ''}">
           <div class="rev-frames">
             ${p.thumbUrl ? `<img src="${esc(p.thumbUrl)}" alt="thumb">` : '<i>no thumb</i>'}
             ${p.startUrl ? `<img src="${esc(p.startUrl)}" alt="open">` : ''}
@@ -1475,7 +1516,9 @@ function reviewPanelHtml(rev) {
           <b>${esc(p.title)}</b>
           <small>${esc(p.channel)} · craft ${p.score}${p.viewsKnown ? ` · ${p.views} views` : ' · views unknown'}</small>
           <p>${(p.issues || []).map((i) => `<em>${esc(issueLabel[i] || i)}</em>`).join('') || '<em>Clean open</em>'}</p>
-        </article>`).join('') || '<p class="empty">Nothing posted yet.</p>'}
+          <button type="button" class="btn ${can ? 'primary' : ''}" data-recut="${esc(p.assetId)}" data-low="${low ? '1' : ''}" ${can ? '' : 'disabled'}>${can ? 'Rebuild with these notes' : 'Clean open'}</button>
+        </article>`;
+      }).join('') || '<p class="empty">Nothing posted yet.</p>'}
     </div>
   </div>`;
 }
@@ -1529,6 +1572,15 @@ async function viewReporting() {
       viewReporting();
     } catch (e) { toast(e.message); runRev.disabled = false; }
   };
+  $('main').querySelectorAll('[data-recut]').forEach((b) => {
+    b.onclick = async () => {
+      const piece = (rev?.pieces || []).find((p) => p.assetId === b.dataset.recut);
+      b.disabled = true;
+      try {
+        await recutPiece(b.dataset.recut, piece?.issues || [], b.dataset.low === '1');
+      } catch (e) { toast(e.message); b.disabled = false; }
+    };
+  });
 }
 
 function apiCardHtml(p) {
@@ -1546,6 +1598,156 @@ function apiCardHtml(p) {
         ${p.custom ? `<button type="button" class="btn danger" data-forget="${esc(p.id)}">Remove</button>` : ''}
       </div>
     </div>`;
+}
+
+function leadStatusLabel(st) {
+  const x = String(st || '').toLowerCase();
+  if (x === 'proposed') return 'Ready';
+  if (x === 'needs_fill') return 'Needs fill';
+  if (x === 'accepted') return 'In CRM';
+  if (x === 'skipped') return 'Skipped';
+  if (x === 'duplicate') return 'Already in book';
+  if (x === 'dnc') return 'Do-not-contact';
+  if (x === 'running') return 'Hunting';
+  if (x === 'ready') return 'Ready';
+  if (x === 'draft') return 'Draft';
+  return st || '—';
+}
+
+function goLeads(id) {
+  const next = id ? '#/leads/' + encodeURIComponent(id) : '#/leads';
+  if (location.hash === next) viewLeads();
+  else location.hash = next;
+}
+
+async function viewLeads() {
+  const data = await api('/api/leads');
+  const sessions = data.sessions || [];
+  let sess = null;
+  if (state.id) {
+    sess = await api('/api/leads/' + encodeURIComponent(state.id)).catch(() => null);
+  } else if (sessions[0]) {
+    sess = sessions[0];
+  }
+  const rows = sess?.candidates || [];
+  const huntBusy = sess?.status === 'running';
+  $('main').innerHTML = `
+    <div class="leads-desk">
+      <aside class="leads-list">
+        <header>
+          <div class="st-kicker">Public research</div>
+          <h2>Sessions</h2>
+        </header>
+        ${sessions.length ? sessions.map((s) => `<button type="button" class="leads-ses ${s.id === sess?.id ? 'on' : ''}" data-sid="${esc(s.id)}">
+          <b>${esc(s.brief || 'Lead session').slice(0, 72)}</b>
+          <small>${esc(leadStatusLabel(s.status))} · ${esc(s.city || 'IL')} · ${(s.candidates || []).length} names</small>
+        </button>`).join('') : '<p class="empty">No sessions yet</p>'}
+      </aside>
+      <div class="leads-main">
+        <div class="leads-brief">
+          <div>
+            <div class="st-kicker">Lead session</div>
+            <h2>Find commercial roofing leads</h2>
+            <p class="muted">Research APIs name public companies. Playwright (or fetch) opens the cited page to fill missing phone, email, or address. Nothing is invented. Do-not-contact still wins. LinkedIn, Facebook, and Maps are not opened.</p>
+          </div>
+          <p class="leads-flags">
+            <span class="eco-pill ${data.perplexity ? 'on' : 'off'}">Perplexity</span>
+            <span class="eco-pill on">Playwright / fetch</span>
+          </p>
+        </div>
+        <form class="leads-form" id="leadForm">
+          <label>City / area
+            <input id="leadCity" value="${esc(sess?.city || 'Palatine, IL')}" maxlength="80">
+          </label>
+          <label>Who to find
+            <textarea id="leadBrief" rows="3" placeholder="Property managers of commercial buildings in Palatine and Arlington Heights that need TPO / EPDM work"></textarea>
+          </label>
+          <label>Public company URLs (optional)
+            <textarea id="leadUrls" rows="2" placeholder="https://example-pm.com/contact"></textarea>
+          </label>
+          <button type="submit" class="btn primary" id="leadHunt" ${huntBusy ? 'disabled' : ''}>${huntBusy ? 'Hunting…' : 'Hunt leads'}</button>
+        </form>
+        ${sess ? `<div class="leads-note">${esc(sess.note || '')}${sess.used ? `<small> · ${[sess.used.perplexity && 'search API', sess.used.playwright && 'Playwright', sess.used.fetch && 'fetch'].filter(Boolean).join(' · ') || 'no browse yet'}</small>` : ''}</div>
+        <div class="leads-table">
+          ${rows.length ? rows.map((c) => `<article class="lead-row st-${esc(c.status || '')}">
+            <div>
+              <b>${esc(c.company || '(open the source page)')}</b>
+              <small>${esc([c.title, c.firstName, c.lastName].filter(Boolean).join(' · ') || c.role || 'property manager')}</small>
+              ${c.sourceUrl ? `<a href="${esc(c.sourceUrl)}" target="_blank" rel="noopener">${esc(c.sourceTitle || c.sourceUrl)}</a>` : '<small>No citation</small>'}
+              ${c.evidence ? `<p>${esc(c.evidence)}</p>` : ''}
+              ${c.reason ? `<p class="lead-reason">${esc(c.reason)}</p>` : ''}
+            </div>
+            <div>
+              <span>${esc(c.phone || '—')}</span>
+              <small>${esc(c.email || '')}</small>
+              <small>${esc([c.address, c.city, c.state].filter(Boolean).join(', '))}</small>
+            </div>
+            <div class="lead-miss">${(c.missing || []).length ? (c.missing || []).map((m) => `<i>${esc(m)}</i>`).join('') : ''}<em>${esc(leadStatusLabel(c.status))}</em></div>
+            <div class="lead-acts">
+              ${c.status === 'accepted' ? `<a class="btn" href="#/contacts/${esc(c.contactId)}">Open contact</a>` : ''}
+              ${c.status === 'duplicate' && c.matchId ? `<a class="btn" href="#/contacts/${esc(c.matchId)}">Already in book</a>` : ''}
+              ${c.status === 'dnc' ? '<span class="badge-dnc">DNC</span>' : ''}
+              ${['proposed', 'needs_fill'].includes(c.status) ? `<button type="button" class="btn" data-fill="${esc(c.id)}">Fill from page</button>` : ''}
+              ${c.status === 'proposed' ? `<button type="button" class="btn primary" data-accept="${esc(c.id)}">Accept into CRM</button>` : ''}
+              ${['proposed', 'needs_fill'].includes(c.status) ? `<button type="button" class="btn" data-skip="${esc(c.id)}">Skip</button>` : ''}
+            </div>
+          </article>`).join('') : '<p class="empty">Hunt to list public companies. Accept only names you will call.</p>'}
+        </div>` : '<p class="empty">Write a brief and hunt. Results stay in the book until you Accept.</p>'}
+      </div>
+    </div>`;
+  $('main').querySelectorAll('[data-sid]').forEach((b) => { b.onclick = () => goLeads(b.dataset.sid); });
+  const form = $('leadForm');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('leadHunt');
+    btn.disabled = true;
+    btn.textContent = 'Hunting…';
+    toast('Hunting public leads. Playwright opens cited pages for missing fields.');
+    try {
+      const urls = $('leadUrls').value.split(/\s+/).filter(Boolean);
+      const out = await api('/api/leads', {
+        method: 'POST',
+        body: { brief: $('leadBrief').value.trim(), city: $('leadCity').value.trim(), urls, run: true },
+      });
+      toast(out.note || 'Session ready');
+      goLeads(out.id);
+    } catch (err) {
+      toast(err.message);
+      btn.disabled = false;
+      btn.textContent = 'Hunt leads';
+    }
+  };
+  const sid = sess?.id;
+  $('main').querySelectorAll('[data-fill]').forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      toast('Opening the public page…');
+      try {
+        const out = await api(`/api/leads/${encodeURIComponent(sid)}/candidates/${encodeURIComponent(b.dataset.fill)}/fill`, { method: 'POST', body: {} });
+        toast(out.browse?.ok ? `Filled via ${out.via || 'page'}` : (out.browse?.error || 'No extra fields on that page'));
+        goLeads(sid);
+      } catch (err) { toast(err.message); b.disabled = false; }
+    };
+  });
+  $('main').querySelectorAll('[data-accept]').forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const out = await api(`/api/leads/${encodeURIComponent(sid)}/candidates/${encodeURIComponent(b.dataset.accept)}/accept`, { method: 'POST', body: {} });
+        toast(out.already ? 'Already in the book' : 'Contact is on the spine as New Lead');
+        if (out.contactId) location.hash = '#/contacts/' + out.contactId;
+        else goLeads(sid);
+      } catch (err) { toast(err.message); b.disabled = false; }
+    };
+  });
+  $('main').querySelectorAll('[data-skip]').forEach((b) => {
+    b.onclick = async () => {
+      try {
+        await api(`/api/leads/${encodeURIComponent(sid)}/candidates/${encodeURIComponent(b.dataset.skip)}/skip`, { method: 'POST', body: {} });
+        goLeads(sid);
+      } catch (err) { toast(err.message); }
+    };
+  });
 }
 
 async function viewConnectors() {
@@ -1707,10 +1909,12 @@ function addMenu() {
     <h2>Add</h2>
     <div class="outcomes">
       <button class="btn" id="a1">Contact</button>
+      <button class="btn" id="a4">Lead session</button>
       <button class="btn" id="a2">Inspection</button>
       <button class="btn" id="a3">Opportunity stays on the contact</button>
     </div>`);
   $('a1').onclick = () => { closeModal(); addContactModal(); };
+  $('a4').onclick = () => { closeModal(); location.hash = '#/leads'; };
   $('a2').onclick = () => { closeModal(); bookApptModal(); };
   $('a3').onclick = () => { closeModal(); location.hash = '#/contacts'; };
 }

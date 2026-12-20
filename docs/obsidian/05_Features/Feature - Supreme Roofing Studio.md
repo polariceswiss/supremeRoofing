@@ -24,8 +24,10 @@ Shipped locally (2026-12-20). Hub: [[Supreme Roofing Index]] · Module: [[Module
 | CRM spine + DNC fail-closed | [[PRD Supreme Roofing 01 - CRM Spine]] | ✅ |
 | Plan / Build / 14 fields | [[PRD Supreme Roofing 02 - Marketing Studio]] | ✅ |
 | Posting queue + Chicago timer | [[PRD Supreme Roofing 03 - Posting Queue]] | ✅ |
-| Seven n8n minds + Automate | [[PRD Supreme Roofing 04 - Marketing Minds]] | ✅ |
+| Eight n8n minds + Automate + Network reviewer | [[PRD Supreme Roofing 04 - Marketing Minds]] | ✅ |
 | Memory + book + MCP probe | [[PRD Supreme Roofing 05 - Data Memory MCP]] | ✅ |
+| Lead sessions (API + Playwright) | [[PRD Supreme Roofing 06 - Lead Sessions]] | ✅ |
+| Recut from reviewer | [[PRD Supreme Roofing 02 - Marketing Studio]] | ✅ |
 
 ## Requirement IDs
 
@@ -45,6 +47,8 @@ Prefix `REQ-SR-*`. Details live in the PRDs.
 | REQ-SR-010 | Setter conversion = `Yes — inspection` only | ✅ |
 | REQ-SR-011 | Queue born Off; Automate does not Turn on | ✅ |
 | REQ-SR-012 | Do not invent customers / reviews / jobs / revenue | ✅ |
+| REQ-SR-013 | Recut from reviewer notes; no auto-render | ✅ |
+| REQ-SR-014 | Lead sessions: citation, Playwright/fetch, DNC | ✅ |
 
 ## Non-features
 
