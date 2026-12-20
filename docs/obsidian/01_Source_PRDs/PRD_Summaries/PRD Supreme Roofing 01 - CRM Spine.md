@@ -49,7 +49,7 @@ Only **Yes — inspection** moves to Inspection Booked and creates an appointmen
 
 ## Calendar
 
-Timezone America/Chicago. Inspections are the calendar that matters. Completing an appointment as `showed` → Inspected.
+Timezone America/Chicago. Inspections are the calendar that matters. Completing an appointment as `showed` → Inspected. Contact → **Photo report** composes pages from real photos. See [[PRD Supreme Roofing 07 - Photo Report]].
 
 ## What is not here
 

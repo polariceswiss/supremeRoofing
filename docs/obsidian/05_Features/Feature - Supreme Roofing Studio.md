@@ -28,6 +28,7 @@ Shipped locally (2026-12-20). Hub: [[Supreme Roofing Index]] · Module: [[Module
 | Memory + book + MCP probe | [[PRD Supreme Roofing 05 - Data Memory MCP]] | ✅ |
 | Lead sessions (API + Playwright) | [[PRD Supreme Roofing 06 - Lead Sessions]] | ✅ |
 | Recut from reviewer | [[PRD Supreme Roofing 02 - Marketing Studio]] | ✅ |
+| Inspection photo report | [[PRD Supreme Roofing 07 - Photo Report]] | ✅ |
 
 ## Requirement IDs
 
@@ -49,6 +50,7 @@ Prefix `REQ-SR-*`. Details live in the PRDs.
 | REQ-SR-012 | Do not invent customers / reviews / jobs / revenue | ✅ |
 | REQ-SR-013 | Recut from reviewer notes; no auto-render | ✅ |
 | REQ-SR-014 | Lead sessions: citation, Playwright/fetch, DNC | ✅ |
+| REQ-SR-015 | Photo report from real inspection photos; log-only send | ✅ |
 
 ## Non-features
 

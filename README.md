@@ -46,5 +46,5 @@ UI is English. Do not run this against Supreme Adjusting Marketing AI (9910/9911
 ## Tests
 
 ```bash
-node --test tests/core.test.mjs tests/visual.test.mjs tests/crm.test.mjs tests/network-review.test.mjs tests/leads.test.mjs
+node --test tests/core.test.mjs tests/visual.test.mjs tests/crm.test.mjs tests/network-review.test.mjs tests/leads.test.mjs tests/photo-report.test.mjs
 ```

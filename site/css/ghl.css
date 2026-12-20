@@ -184,6 +184,19 @@ table.ghl tr:hover td { background: #f8fafc; }
 .facts div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #f1f3f7; }
 .facts dt { color: var(--mute); }
 
+.rpt { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 18px; }
+.rpt-up { display: flex; align-items: center; gap: 12px; margin: 10px 0 14px; }
+.rpt-up input { display: none; }
+.rpt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.rpt-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #f8fafc; display: flex; flex-direction: column; gap: 6px; }
+.rpt-card img { width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 8px; background: #111; }
+.rpt-card input, .rpt-card select { font-size: 12px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.rpt-note { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; font-size: 12px; color: var(--mute); font-weight: 600; }
+.rpt-note textarea { font-weight: 400; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.rpt-pages { display: flex; gap: 10px; overflow: auto; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rpt-pages a { flex: 0 0 140px; }
+.rpt-pages img { width: 140px; aspect-ratio: 4/5; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
 .board { display: flex; gap: 10px; overflow: auto; min-height: 62vh; padding-bottom: 8px; }
 .lane {
   flex: 0 0 240px; background: #f4f6fa; border-radius: 10px; display: flex; flex-direction: column; max-height: 72vh;

@@ -2,6 +2,7 @@
 // Contacts, pipeline, inspections, conversations, tasks, DNC. No live SMS/email send.
 
 import { randomBytes } from 'node:crypto';
+import * as REPORT from './photo-report.mjs';
 
 export const LOCATION = {
   name: 'Supreme Roofing',
@@ -51,6 +52,7 @@ const PREFIX = {
   message: 'crm/messages/',
   task: 'crm/tasks/',
   activity: 'crm/activities/',
+  report: 'crm/reports/',
 };
 
 function iso() { return new Date().toISOString(); }
@@ -208,6 +210,74 @@ export function completeTask(db, id) {
   }
   act(db, { kind: 'task', contactId: t.contactId, opportunityId: t.opportunityId, text: 'Tarea hecha: ' + t.title });
   return t;
+}
+
+function reportsOf(db, contactId) {
+  return list(db, PREFIX.report).filter((r) => r.contactId === contactId)
+    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+}
+
+function latestReport(db, contactId) {
+  return reportsOf(db, contactId)[0] || null;
+}
+
+function upsertReport(db, contactId, body = {}) {
+  const contact = get(db, PREFIX.contact, contactId);
+  if (!contact) throw Object.assign(new Error('Contacto no existe'), { status: 404 });
+  const opp = opportunityForContact(db, contactId);
+  const task = list(db, PREFIX.task).find((t) => t.contactId === contactId && t.status !== 'done' && /report/i.test(t.title));
+  let rec = latestReport(db, contactId);
+  if (!rec || rec.status === 'sent') {
+    rec = {
+      id: nid('rp'),
+      contactId,
+      createdAt: iso(),
+      status: 'draft',
+      photos: [],
+      pages: [],
+    };
+  }
+  const next = REPORT.normalizeReport({
+    ...rec,
+    ...body,
+    id: rec.id,
+    photos: body.photos !== undefined ? body.photos : rec.photos,
+    note: body.note !== undefined ? body.note : rec.note,
+    pages: body.pages !== undefined ? body.pages : rec.pages,
+    status: body.status || rec.status,
+    opportunityId: rec.opportunityId || opp?.id || '',
+    taskId: rec.taskId || task?.id || '',
+  }, contact);
+  if (body.composedAt) next.composedAt = body.composedAt;
+  if (body.sentAt) next.sentAt = body.sentAt;
+  put(db, PREFIX.report, next);
+  return next;
+}
+
+function markReportSent(db, contactId) {
+  const rec = latestReport(db, contactId);
+  if (!rec) throw Object.assign(new Error('No photo report on this contact yet.'), { status: 404 });
+  REPORT.assertHasPhotos(rec);
+  REPORT.assertComposed(rec);
+  rec.status = 'sent';
+  rec.sentAt = iso();
+  put(db, PREFIX.report, rec);
+  const opp = opportunityForContact(db, contactId);
+  if (opp && (opp.stage === 'inspected' || opp.stage === 'booked')) {
+    try { advancePipeline(db, contactId, 'report', 'photo report composed'); } catch { /* stage gate */ }
+  }
+  const open = list(db, PREFIX.task).find((t) => t.contactId === contactId && t.status !== 'done' && /report/i.test(t.title));
+  if (open) completeTask(db, open.id);
+  appendMessage(db, {
+    contactId,
+    channel: 'note',
+    direction: 'out',
+    body: `Photo report composed from ${rec.photos.length} inspection photo${rec.photos.length === 1 ? '' : 's'}. Logged on this thread. Not emailed — Gmail is not connected.`,
+    status: 'logged',
+    by: 'u_inspector',
+  });
+  act(db, { kind: 'report', contactId, opportunityId: rec.opportunityId, text: 'Photo report marked sent (log only)', href: '/#/contacts/' + contactId });
+  return rec;
 }
 
 function findByPhone(db, phone) {
@@ -900,6 +970,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
         appointments: list(db, PREFIX.appointment).filter((a) => a.contactId === rec.id),
         tasks: list(db, PREFIX.task).filter((t) => t.contactId === rec.id),
         timeline: timelineOf(db, rec.id),
+        report: latestReport(db, rec.id),
       });
     }
     if (oneC && (method === 'PATCH' || method === 'PUT')) {
@@ -945,6 +1016,23 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
       });
       saveNow();
       return ok({ ok: true, contact: packContact(db, rec), task, google: 'https://www.google.com/search?q=Supreme+Roofing+Palatine+IL+reviews' });
+    }
+    const reportGet = rest.match(/^\/contacts\/([^/]+)\/report$/);
+    if (reportGet && method === 'GET') {
+      const rec = get(db, PREFIX.contact, reportGet[1]);
+      if (!rec) return sendJson(res, 404, { error: 'Contacto no existe' });
+      return ok({ report: latestReport(db, rec.id), contact: packContact(db, rec) });
+    }
+    if (reportGet && method === 'POST') {
+      const rec = upsertReport(db, reportGet[1], body);
+      saveNow();
+      return ok({ ok: true, report: rec });
+    }
+    const reportSend = rest.match(/^\/contacts\/([^/]+)\/report\/send$/);
+    if (reportSend && method === 'POST') {
+      const rec = markReportSent(db, reportSend[1]);
+      saveNow();
+      return ok({ ok: true, report: rec, emailed: false, note: 'Logged on the thread. Gmail is not connected.' });
     }
     const advR = rest.match(/^\/contacts\/([^/]+)\/advance$/);
     if (advR && method === 'POST') {
@@ -1128,4 +1216,4 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
   }
 }
 
-export const _internal = { list, get, PREFIX, findByPhone, logCall, setDnc, bookForm, createContact };
+export const _internal = { list, get, PREFIX, findByPhone, logCall, setDnc, bookForm, createContact, upsertReport, latestReport, markReportSent, reportsOf };

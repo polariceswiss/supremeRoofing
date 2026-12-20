@@ -5,7 +5,7 @@ The app is in English. This manual names buttons as they appear on screen.
 Date: December 20, 2026.
 
 Always open: http://127.0.0.1:9920/  
-If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=24` to the URL.
+If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=25` to the URL.
 
 ---
 
@@ -155,6 +155,17 @@ Reporting → **Rebuild with these notes** applies reviewer notes to the piece (
 6. Do-not-contact and numbers already in the book are not created again.
 
 Studio does not invent phones or scrape LinkedIn / Facebook / Maps.
+
+### Photo report
+
+After **Inspection done**, open the contact → **Photo report**.
+
+1. **Add photos** (the real roof, 1–8).
+2. Optional caption and area. Your words only.
+3. **Compose report** — cover + pages with IL #104.018326.
+4. **Mark sent (log only)** — pipeline → Report Sent. Gmail is not connected, so nothing leaves the machine.
+
+Do not invent damage, leaks, or a price.
 
 ---
 

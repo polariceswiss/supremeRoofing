@@ -11,7 +11,8 @@ Keys: `studio/.env` (do not version).
 
 n8n does not clone this file. It asks.
 
-Lead sessions also live here: `leads/sessions/*` and `leads/candidates/*`. Accept copies a candidate into `crm/contacts/*`.
+Lead sessions also live here: `leads/sessions/*` and `leads/candidates/*`. Accept copies a candidate into `crm/contacts/*`.  
+Photo reports: `crm/reports/*` plus composed page blobs in `data/files`.
 
 ## Memory
 

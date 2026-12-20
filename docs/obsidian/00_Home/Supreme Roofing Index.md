@@ -44,6 +44,7 @@ Operator: Polar. UI language: **English**.
 | [[PRD Supreme Roofing 04 - Marketing Minds]] | Eight n8n minds |
 | [[PRD Supreme Roofing 05 - Data Memory MCP]] | db.json, memory, MCP |
 | [[PRD Supreme Roofing 06 - Lead Sessions]] | Hunt + Playwright fill |
+| [[PRD Supreme Roofing 07 - Photo Report]] | Inspection photos → report |
 | [[Supreme Roofing Decision Register]] | Isolation + non-goals |
 | [[Feature - Supreme Roofing Studio]] | Feature map |
 

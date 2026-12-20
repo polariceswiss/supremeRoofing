@@ -24,6 +24,7 @@ The product UI is in **English**. These documents use the same screen names.
 | n8n marketing minds | [PRD 04 · Marketing minds](prd/04-n8n-marketing-minds.md) |
 | Memory, `db.json`, MCP | [PRD 05 · Data and memory](prd/05-data-memory-mcp.md) |
 | Lead hunt (APIs + Playwright) | [PRD 06 · Lead sessions](prd/06-leads.md) |
+| Inspection photos → report | [PRD 07 · Photo report](prd/07-photo-report.md) |
 
 ## App map
 

@@ -98,6 +98,7 @@ One JSON file. Relevant collections:
 | `audit/n8n/events/` | How n8n thought |
 | `crm/contacts/` `crm/opportunities/` … | Commercial spine |
 | `leads/sessions/` `leads/candidates/` | Public hunt; Accept copies into CRM |
+| `crm/reports/` | Inspection photo reports (real photos + license pages) |
 
 n8n is **not** the database. It reads with `GET /api/ecosystem`, `GET /api/n8n/context`, `GET /api/n8n/digest`.
 

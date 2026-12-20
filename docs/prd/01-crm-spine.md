@@ -34,7 +34,7 @@ Only **Yes — inspection** moves to Inspection Booked and creates an appointmen
 
 ## Calendar
 
-Timezone America/Chicago. Inspections are the calendar that matters. Completing an appointment as `showed` → Inspected.
+Timezone America/Chicago. Inspections are the calendar that matters. Completing an appointment as `showed` → Inspected and opens the task **Send photo report to PM**. Contact → **Photo report** composes pages from real roof photos (license overlay). **Mark sent (log only)** → Report Sent. Nothing is emailed. See [PRD 07](07-photo-report.md).
 
 ## What is not here
 

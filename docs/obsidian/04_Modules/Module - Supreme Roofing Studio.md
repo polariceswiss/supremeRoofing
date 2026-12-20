@@ -46,6 +46,7 @@ Launch: `node tools/preview.mjs` from `studio`.
 | `tools/n8n-templates.mjs` | Eight mind templates |
 | `tools/leads.mjs` | Lead hunt + Playwright/fetch fill |
 | `tools/network-review.mjs` | Network reviewer + recut helpers |
+| `tools/photo-report.mjs` | Inspection photo report (real photos, license overlay) |
 | `site/index.html` | GHL shell |
 | `site/js/crm-app.js` | Hash routes, Marketing, queue, minds |
 | `site/js/prompt-fields.js` | 14 fields |

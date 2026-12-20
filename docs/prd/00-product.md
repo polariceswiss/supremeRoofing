@@ -55,6 +55,7 @@ See [INDEX](../INDEX.md). Marketing and Automation are the creative core. Dashbo
 - [x] n8n embedded same-origin.
 - [x] Recut from reviewer notes (no auto-render).
 - [x] Lead sessions: citation required, Playwright/fetch fill, DNC wins.
+- [x] Inspection photo report from real photos; no invented damage; log-only send.
 
 ## Risks
 

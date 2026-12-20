@@ -18,7 +18,7 @@ The app is in English. Button names match the screen.
 Date: December 20, 2026.
 
 Always open: http://127.0.0.1:9920/  
-If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=24` to the URL.
+If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=25` to the URL.
 
 Hub: [[Supreme Roofing Index]] · Module: [[Module - Supreme Roofing Studio]]
 
@@ -166,6 +166,10 @@ Reporting → **Rebuild with these notes** applies reviewer notes to the piece (
 2. City + brief (who to find). Optional public company URLs.
 3. **Hunt leads**. Playwright/fetch fills missing phone/email from the cited page.
 4. **Accept into CRM** only with a public phone. Skip the rest. DNC wins.
+
+### Photo report
+
+Contact → **Photo report**. Add real roof photos, **Compose report**, then **Mark sent (log only)**. Nothing is emailed. No invented damage.
 
 ---
 

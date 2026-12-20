@@ -25,6 +25,7 @@ import * as N8N from './n8n-bridge.mjs';
 import * as CRM from './crm.mjs';
 import * as NET from './network-review.mjs';
 import * as LEADS from './leads.mjs';
+import * as REPORT from './photo-report.mjs';
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -796,40 +797,104 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri, vari
 </html>`;
 }
 
+async function renderHtmlToPng(html, W, H) {
+  if (!EDGE_BIN) return null;
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const htmlFile = join(tmpDir, `card_${stamp}.html`);
+  const pngFile = join(tmpDir, `card_${stamp}.png`);
+  try {
+    writeFileSync(htmlFile, html, 'utf8');
+    const fileUrl = 'file:///' + htmlFile.replace(/\\/g, '/');
+    await execFileAsync(EDGE_BIN, [
+      '--headless',
+      '--disable-gpu',
+      '--hide-scrollbars',
+      '--no-first-run',
+      '--no-default-browser-check',
+      `--window-size=${W},${H}`,
+      `--screenshot=${pngFile}`,
+      fileUrl,
+    ], { timeout: 20000, windowsHide: true });
+    if (existsSync(pngFile)) {
+      const buf = readFileSync(pngFile);
+      try { unlinkSync(htmlFile); unlinkSync(pngFile); } catch {}
+      return { buffer: buf, mime: 'image/png' };
+    }
+  } catch (e) {
+    console.error('[Compositor Warning]', e.message);
+    try { unlinkSync(htmlFile); unlinkSync(pngFile); } catch {}
+  }
+  return null;
+}
+
 async function renderAdPngBuffer({ W, H, headline, subhead, kicker, cta, bgBuffer, bgMime, variant = 'hero' }) {
   const bgDataUri = bgBuffer ? `data:${bgMime || 'image/jpeg'};base64,${bgBuffer.toString('base64')}` : '';
   const html = buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri, variant });
-
-  if (EDGE_BIN) {
-    const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const htmlFile = join(tmpDir, `card_${stamp}.html`);
-    const pngFile = join(tmpDir, `card_${stamp}.png`);
-    try {
-      writeFileSync(htmlFile, html, 'utf8');
-      const fileUrl = 'file:///' + htmlFile.replace(/\\/g, '/');
-      await execFileAsync(EDGE_BIN, [
-        '--headless',
-        '--disable-gpu',
-        '--hide-scrollbars',
-        '--no-first-run',
-        '--no-default-browser-check',
-        `--window-size=${W},${H}`,
-        `--screenshot=${pngFile}`,
-        fileUrl,
-      ], { timeout: 20000, windowsHide: true });
-      if (existsSync(pngFile)) {
-        const buf = readFileSync(pngFile);
-        try { unlinkSync(htmlFile); unlinkSync(pngFile); } catch {}
-        return { buffer: buf, mime: 'image/png' };
-      }
-    } catch (e) {
-      console.error('[Ad Compositor Warning]', e.message);
-      try { unlinkSync(htmlFile); unlinkSync(pngFile); } catch {}
-    }
-  }
-  // Fallback if headless browser unavailable
+  const shot = await renderHtmlToPng(html, W, H);
+  if (shot) return shot;
   if (bgBuffer) return { buffer: bgBuffer, mime: bgMime || 'image/jpeg' };
   throw new Error('Could not render visual card.');
+}
+
+async function handlePhotoReportCompose(req, res, contactId) {
+  const contact = CRM._internal.get(dbState, CRM._internal.PREFIX.contact, contactId);
+  if (!contact) return sendJson(res, 404, { error: 'Contact not found' });
+  const body = await readJsonBody(req).catch(() => ({}));
+  let draft;
+  try {
+    draft = CRM._internal.upsertReport(dbState, contactId, body);
+    REPORT.assertHasPhotos(draft);
+  } catch (e) {
+    return sendJson(res, e.status || 400, { error: e.message || 'Could not save report' });
+  }
+  const W = 1080;
+  const H = 1350;
+  const facts = REPORT.coverFacts(draft, contact);
+  const coverHtml = REPORT.buildCoverHtml({ W, H, facts, logoDataUri: LOGO_DATA_URI });
+  const pages = [];
+  const cover = await renderHtmlToPng(coverHtml, W, H);
+  if (cover) {
+    const saved = saveFileBuffer(cover.buffer, cover.mime, 'report-cover.png');
+    pages.push({ fileId: saved.id, kind: 'cover', url: saved.url });
+  }
+  let n = 0;
+  for (const photo of draft.photos) {
+    const stored = getStoredFileBuffer(photo.fileId);
+    if (!stored) continue;
+    n += 1;
+    const photoDataUri = `data:${stored.meta.mime || 'image/jpeg'};base64,${stored.buffer.toString('base64')}`;
+    const html = REPORT.buildPhotoHtml({
+      W, H, photoDataUri,
+      caption: photo.caption,
+      area: photo.area,
+      pageLabel: `Photo ${n} of ${draft.photos.length}`,
+      logoDataUri: LOGO_DATA_URI,
+    });
+    const shot = await renderHtmlToPng(html, W, H);
+    if (shot) {
+      const saved = saveFileBuffer(shot.buffer, shot.mime, `report-photo-${n}.png`);
+      pages.push({ fileId: saved.id, kind: 'photo', url: saved.url, sourceId: photo.fileId });
+    } else {
+      pages.push({ fileId: photo.fileId, kind: 'photo', url: '/_blob/' + photo.fileId, sourceId: photo.fileId, overlay: false });
+    }
+  }
+  if (!pages.length) return sendJson(res, 500, { error: 'Could not compose pages from those photos.' });
+  const saved = CRM._internal.upsertReport(dbState, contactId, {
+    pages,
+    status: 'composed',
+    composedAt: new Date().toISOString(),
+    photos: draft.photos,
+    note: draft.note,
+  });
+  saveDbNow();
+  CRM.recordEvent(dbState, {
+    kind: 'report',
+    contactId,
+    text: `Photo report composed · ${draft.photos.length} photos · IL #104.018326`,
+    href: '/#/contacts/' + contactId,
+  });
+  saveDbNow();
+  return sendJson(res, 200, { ok: true, report: saved, compositor: cover ? 'edge' : 'photos-only' });
 }
 
 async function attachMediaToAsset(assetId, fileRec, modelLabel, extraFields = {}) {
@@ -3600,6 +3665,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (method === 'POST' && pathname === '/api/launch/publish') return sendJson(res, 200, await executePublish(await readJsonBody(req)));
       if (method === 'POST' && pathname === '/api/launch/crm') return sendJson(res, 200, await executeCrmHandoff(await readJsonBody(req)));
+      const reportCompose = pathname.match(/^\/api\/crm\/contacts\/([^/]+)\/report\/compose$/);
+      if (reportCompose && method === 'POST') return await handlePhotoReportCompose(req, res, reportCompose[1]);
       if (pathname === '/api/crm' || pathname.startsWith('/api/crm/')) {
         return await CRM.handleCrm({ req, res, pathname, method, urlObj, db: dbState, saveNow: saveDbNow, sendJson, readJsonBody });
       }

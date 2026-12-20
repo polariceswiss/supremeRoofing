@@ -446,13 +446,14 @@ async function viewContact(id) {
         <p>${esc(c.title || c.role || '')} · ${esc(c.company || '')}<br>${esc(c.address || '')}, ${esc(c.city || '')} ${esc(c.state || '')}</p>
       </div>
       <button class="btn" id="btnCall">Call sheet</button>
+      <button class="btn" id="btnReport">Photo report</button>
       ${next ? `<button class="btn primary" id="btnAdv" data-to="${next}">${esc(nextLabel)}</button>` : ''}
       <button class="btn" id="btnReview">Ask review</button>
       <a class="btn" href="tel:${esc(digits(c.phone))}">Dial</a>
       <button class="btn danger" id="btnDnc">${c.dnc ? 'Clear DNC' : 'Do not contact'}</button>
     </div>
     <div class="tabs">
-      ${[['activity', 'Timeline'], ['opps', 'Pipeline'], ['appts', 'Calendar'], ['tasks', 'Tasks']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}
+      ${[['activity', 'Timeline'], ['opps', 'Pipeline'], ['appts', 'Calendar'], ['tasks', 'Tasks'], ['report', 'Photo report']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}
     </div>
     <div class="split">
       <div>
@@ -468,6 +469,7 @@ async function viewContact(id) {
             <span><small>${fmtWhen(a.start)}</small>${a.status === 'confirmed' ? ` <button class="btn" data-doneap="${esc(a.id)}">Done</button>` : ''}</span></div>`) : ''}
         ${tab === 'tasks' ? listBlock(data.tasks, (t) => `<div class="row"><span>${esc(t.title)}<br><small>${esc(t.status)} · ${fmtWhen(t.due)}</small></span>
             ${t.status !== 'done' ? `<button class="btn" data-donetk="${esc(t.id)}">Done</button>` : '<small>done</small>'}</div>`) : ''}
+        ${tab === 'report' ? photoReportHtml(c, data.report) : ''}
       </div>
       <aside class="facts">
         <h3>Contact info</h3>
@@ -482,6 +484,8 @@ async function viewContact(id) {
     </div>`;
   $('main').querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; viewContact(id); });
   $('btnCall').onclick = () => callSheet(c);
+  $('btnReport').onclick = () => { state.tab = 'report'; viewContact(id); };
+  bindPhotoReport(id, data.report);
   const adv = $('btnAdv');
   if (adv) adv.onclick = async () => {
     try {
@@ -529,6 +533,114 @@ async function viewContact(id) {
       await api(`/api/crm/conversations/${encodeURIComponent(convId)}/messages`, { method: 'POST', body: { body, channel: $('ch').value } });
       $('msgBody').value = '';
       viewContact(id);
+    } catch (e) { toast(e.message); }
+  };
+}
+
+function photoReportHtml(c, report) {
+  const r = report || { photos: [], pages: [], status: 'draft', note: '' };
+  const photos = r.photos || [];
+  const pages = r.pages || [];
+  return `<div class="rpt">
+    <p class="muted">Upload the inspector’s roof photos. Captions are your words. The overlay adds IL #104.018326. No damage, leak, or price is invented. Mark sent logs the thread — Gmail is not connected.</p>
+    <div class="rpt-up">
+      <label class="btn primary">Add photos<input id="rptFiles" type="file" accept="image/*" multiple hidden></label>
+      <span class="muted">${photos.length} / 8</span>
+    </div>
+    <div class="rpt-grid" id="rptGrid">
+      ${photos.length ? photos.map((p, i) => `<article class="rpt-card">
+        <img src="/_blob/${esc(p.fileId)}" alt="">
+        <input data-cap="${i}" placeholder="Caption (your words)" value="${esc(p.caption || '')}">
+        <select data-area="${i}">
+          <option value="">Area</option>
+          ${[['drain', 'Drain'], ['hvac_curb', 'HVAC curb'], ['seam', 'Seam'], ['flashing', 'Flashing'], ['parapet', 'Parapet'], ['membrane', 'Membrane'], ['other', 'Other']].map(([k, l]) => `<option value="${k}" ${p.area === k ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+        <button type="button" class="btn" data-rm="${i}">Remove</button>
+      </article>`).join('') : '<p class="empty">No photos yet. Do not compose without a real roof picture.</p>'}
+    </div>
+    <label class="rpt-note">Inspector note (optional)
+      <textarea id="rptNote" rows="3" placeholder="Access, weather, what you photographed. Not a quote.">${esc(r.note || '')}</textarea>
+    </label>
+    <div class="st-row">
+      <button type="button" class="btn" id="rptSave">Save draft</button>
+      <button type="button" class="btn primary" id="rptCompose" ${photos.length ? '' : 'disabled'}>Compose report</button>
+      <button type="button" class="btn" id="rptSend" ${pages.length ? '' : 'disabled'}>Mark sent (log only)</button>
+    </div>
+    ${pages.length ? `<div class="rpt-pages">
+      <div class="st-kicker">Composed pages</div>
+      ${pages.map((p) => `<a href="${esc(p.url || '/_blob/' + p.fileId)}" target="_blank" rel="noopener"><img src="${esc(p.url || '/_blob/' + p.fileId)}" alt="${esc(p.kind || 'page')}"></a>`).join('')}
+    </div>` : ''}
+    ${r.status === 'sent' ? '<p class="muted">Marked sent on the thread. Nothing was emailed.</p>' : ''}
+  </div>`;
+}
+
+function reportPayloadFromDom() {
+  const photos = [];
+  $('rptGrid')?.querySelectorAll('.rpt-card').forEach((card) => {
+    const img = card.querySelector('img');
+    const m = String(img?.src || '').match(/FILE_[A-Z0-9]+/);
+    if (!m) return;
+    photos.push({
+      fileId: m[0],
+      caption: card.querySelector('[data-cap]')?.value || '',
+      area: card.querySelector('[data-area]')?.value || '',
+    });
+  });
+  return { photos, note: $('rptNote')?.value || '' };
+}
+
+function bindPhotoReport(contactId, report) {
+  const files = $('rptFiles');
+  if (!files) return;
+  const refresh = () => { state.tab = 'report'; viewContact(contactId); };
+  files.onchange = async () => {
+    const list = [...(files.files || [])].slice(0, 8);
+    const photos = [...(report?.photos || [])];
+    for (const f of list) {
+      if (photos.length >= 8) break;
+      const data = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ''));
+        r.onerror = reject;
+        r.readAsDataURL(f);
+      });
+      const out = await api('/api/files', { method: 'POST', body: { data, mime: f.type || 'image/jpeg', name: f.name } });
+      photos.push({ fileId: out.id, caption: '', area: '' });
+    }
+    try {
+      await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/report`, { method: 'POST', body: { photos, note: $('rptNote')?.value || report?.note || '' } });
+      toast('Photos on the report');
+      refresh();
+    } catch (e) { toast(e.message); }
+  };
+  $('rptGrid')?.querySelectorAll('[data-rm]').forEach((b) => {
+    b.onclick = async () => {
+      const photos = [...(report?.photos || [])];
+      photos.splice(Number(b.dataset.rm), 1);
+      await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/report`, { method: 'POST', body: { photos, note: $('rptNote')?.value || '' } });
+      refresh();
+    };
+  });
+  $('rptSave').onclick = async () => {
+    try {
+      await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/report`, { method: 'POST', body: reportPayloadFromDom() });
+      toast('Draft saved');
+    } catch (e) { toast(e.message); }
+  };
+  $('rptCompose').onclick = async () => {
+    $('rptCompose').disabled = true;
+    toast('Composing pages with the license overlay…');
+    try {
+      await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/report/compose`, { method: 'POST', body: reportPayloadFromDom() });
+      toast('Report composed. Review the pages, then Mark sent.');
+      refresh();
+    } catch (e) { toast(e.message); $('rptCompose').disabled = false; }
+  };
+  $('rptSend').onclick = async () => {
+    try {
+      await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/report/send`, { method: 'POST', body: {} });
+      toast('Logged as sent. Nothing was emailed.');
+      refresh();
     } catch (e) { toast(e.message); }
   };
 }
