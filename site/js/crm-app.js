@@ -306,7 +306,7 @@ function pieceMediaHtml(sel, dir) {
       ${sel.memorable || sel.headline ? `<p>${esc(sel.memorable || sel.headline)}</p>` : ''}
       <small>${vid ? 'Video · play to see how it opens' : (img ? 'Still · tap the photo to see it full size' : 'Plan from n8n · Build composes the real roof')}</small>
       ${empty ? `<div class="st-hero-ops">
-        <button type="button" class="btn primary" id="btnComposeHero">Build this design</button>
+        <button type="button" class="btn" id="btnComposeHero">Build after you read the fields</button>
         <button type="button" class="btn" id="btnTakeHero">Another design</button>
       </div>` : ''}
     </div>
@@ -1132,8 +1132,8 @@ function modeBarHtml() {
       <button type="button" class="${mode === 'build' ? 'on' : ''}" data-mode="build">Build</button>
     </div>
     <p class="st-sub">${mode === 'plan'
-      ? 'Plan writes the 14 direction fields. No artwork yet.'
-      : 'Build composes the PNG or MP4 from those fields.'}</p>`;
+      ? 'Plan writes the 14 direction fields only. Read them, Keep what you like, then switch to Build.'
+      : 'Build composes PNG/MP4 from the fields you already reviewed. It does not re-plan.'}</p>`;
 }
 
 function bindStudioRun(sel, kind) {
@@ -1201,16 +1201,23 @@ function bindStudioRun(sel, kind) {
         toast('Calling n8n Prompt Architect…');
         await saveCopy(sel, true).catch(() => {});
         const out = await api(`/api/assets/${sel.id}/architect`, { method: 'POST', body: { instruction } });
-        toast(out.architect?.via === 'n8n' ? 'Plan ready · Prompt Architect (n8n)' : (out.architect?.via === 'engine' ? 'n8n did not answer — local engine filled the fields' : 'Prompt Architect did not write fields'));
+        state.mktMode = 'plan';
+        setRail('d', true);
+        toast(out.architect?.via === 'n8n'
+          ? 'Plan ready · read the 14 fields, then switch to Build'
+          : (out.architect?.via === 'engine' ? 'n8n missed · local fields ready — read them, then Build' : 'Prompt Architect did not write fields'));
         viewMarketing();
+        requestAnimationFrame(() => $('main')?.querySelector('.st-dock, .st-composer')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
         return;
       }
       if (sel && mode === 'build') {
-        if (request && sel.architect?.via !== 'n8n') {
-          await saveCopy(sel, true).catch(() => {});
-          const arch = await api(`/api/assets/${sel.id}/architect`, { method: 'POST', body: { instruction: request } });
-          if (arch.architect?.via === 'n8n') toast('Prompt Architect wrote the 14 fields');
-          else if (arch.architect?.via === 'engine') toast('n8n did not answer — local engine filled the fields');
+        const hasFields = !!(sel.promptSpec?.subject || sel.promptSpec?.headline || $('pf_subject')?.value);
+        if (!hasFields) {
+          toast('Run Plan first — read and keep the fields, then Build');
+          state.mktMode = 'plan';
+          setRail('d', true);
+          viewMarketing();
+          return;
         }
         await constructAsset(sel, runKind);
         toast('Piece built');
@@ -1239,9 +1246,15 @@ function bindStudioRun(sel, kind) {
         },
       });
       if (!out.ok || !out.asset?.id) throw new Error(out.error || 'Run failed');
-      toast(mode === 'plan'
-        ? (out.architect?.via === 'n8n' ? 'Plan ready · Prompt Architect (n8n)' : 'Plan ready · local engine (Prompt Architect did not answer)')
-        : 'Piece built');
+      if (mode === 'plan') {
+        state.mktMode = 'plan';
+        setRail('d', true);
+        toast(out.architect?.via === 'n8n'
+          ? 'Plan ready · read the 14 fields, then switch to Build'
+          : 'Plan ready · local engine — read the fields, then Build');
+      } else {
+        toast('Piece built');
+      }
       goMkt(out.asset.id);
     } catch (e) {
       toast(e.message);
@@ -1437,10 +1450,18 @@ async function viewMarketing() {
   bindTake($('btnTakeHero'));
   const composeHero = $('btnComposeHero');
   if (composeHero && sel) composeHero.onclick = async () => {
+    const hasFields = !!(sel.promptSpec?.subject || sel.promptSpec?.headline || dir?.fields?.subject);
+    if (!hasFields) {
+      toast('Read the plan fields first. Run Plan, then Build.');
+      state.mktMode = 'plan';
+      setRail('d', true);
+      viewMarketing();
+      return;
+    }
     composeHero.disabled = true;
     composeHero.textContent = 'Building…';
     state.mktMode = 'build';
-    toast('Composing the roof from n8n fields…');
+    toast('Composing from the fields you reviewed…');
     try {
       await constructAsset(sel, kind);
       toast('Piece built');
@@ -1993,13 +2014,17 @@ async function viewAutomation() {
     const request = $('orch').value.trim();
     if (!request) return toast('Write the brief');
     $('orchGo').disabled = true;
-    toast('Floor chief → n8n orchestrator…');
+    toast('Floor chief → plan only (no artwork yet)…');
     try {
-      const out = await api('/api/n8n/orchestrate', { method: 'POST', body: { request, render: 'png' } });
+      const out = await api('/api/n8n/orchestrate', { method: 'POST', body: { request, render: 'none' } });
       const assetId = out.reply?.assetId || out.reply?.body?.assetId || out.assetId;
-      toast(out.ok === false ? 'n8n returned an error' : 'Floor chief ran in n8n');
-      if (assetId) goMkt(assetId);
-      else { state.n8nTab = 'runs'; viewAutomation(); }
+      if (out.ok === false) toast('n8n returned an error');
+      else toast('Plan ready · read the fields in Marketing, then Build');
+      if (assetId) {
+        state.mktMode = 'plan';
+        setRail('d', true);
+        goMkt(assetId);
+      } else { state.n8nTab = 'runs'; viewAutomation(); }
     } catch (e) { toast(e.message); $('orchGo').disabled = false; }
   };
   $('gateGo').onclick = async () => {

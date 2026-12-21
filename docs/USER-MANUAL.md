@@ -5,7 +5,7 @@ The app is in English. This manual names buttons as they appear on screen.
 Date: December 21, 2026.
 
 Always open: http://127.0.0.1:9920/  
-If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=33` to the URL.
+If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=34` to the URL.
 
 ---
 
@@ -62,7 +62,9 @@ If n8n is down you can still Plan/Build locally; there will be no live publish a
 4. Brief in English or whatever you use; the engine writes the 14 fields in English.
 5. Optional: Jobsite reference (real roof photo).
 6. PNG still or MP4 reel. Provider (Photoreal… or reel engine).
-7. **Run plan** or **Build piece**.
+7. **Run plan** (fields only) or later **Build piece** (art).
+
+**Plan never builds art.** After Plan, read the 14 fields on the right (Show fields if hidden), Keep / Refresh what you need, then switch the Plan|Build tab to **Build** and compose. Floor chief also stops at the plan (`render: none`) so you can approve the direction before any PNG/MP4.
 
 The 14 fields live on the right. Plan fills them through **n8n Prompt Architect**. Build uses them. They are not the approved caption. A banner under the photo says if Architect wrote the fields, or if n8n missed and the local engine filled them. After Build, **Quality gate** (auditor, sight/OCR, creative director) scores the piece. Deformed work is blocked. Approve is still yours.
 
@@ -149,7 +151,7 @@ Click a card: the n8n canvas is **that** mind. On the right: how it talks, memor
 
 Reporting → **Rebuild with these notes** applies reviewer notes to the piece (Recut) and opens Build. Approve again before the queue. It does not auto-render.
 
-**Run floor chief** (bottom): type a brief and fire the orchestrator.
+**Run floor chief** (bottom): type a brief → plan only (no artwork). Open the piece in Marketing, read the fields, then Build.
 
 ---
 

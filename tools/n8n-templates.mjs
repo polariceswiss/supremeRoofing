@@ -1086,9 +1086,11 @@ const manual = !request;
 if (manual) request = 'Instagram Reel for commercial property managers in the Chicago suburbs on why flat roofs should be inspected before the first freeze-thaw cycle.';
 const low = request.toLowerCase();
 const wantsVideo = /\\b(reel|video|mp4)\\b/.test(low);
-const wantsNone = /solo texto|sin (imagen|media|render)|text only|no render/.test(low);
+const wantsPng = /\\b(png|imagen|image|still|foto|photo|build art|compose)\\b/.test(low);
+const wantsNone = /solo texto|sin (imagen|media|render)|text only|no render|plan only|solo plan/.test(low);
 const r = String(body.render || '').toLowerCase();
-const render = ['png', 'mp4', 'none'].includes(r) ? r : (manual || wantsNone ? 'none' : (wantsVideo ? 'mp4' : 'png'));
+// Default none: Polar reads the 14 fields and Approves/Builds in Marketing. Never auto-compose art.
+const render = ['png', 'mp4', 'none'].includes(r) ? r : (wantsNone || manual ? 'none' : (wantsVideo ? 'mp4' : (wantsPng ? 'png' : 'none')));
 return [{ json: {
   request, render,
   source: chat ? 'n8n_chat' : (raw.headers ? 'webhook_api' : 'manual_canvas'),
