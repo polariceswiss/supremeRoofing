@@ -2,10 +2,10 @@
 
 **Supreme Roofing LLC** · Palatine, IL · IL #104.018326 · (847) 787-7363  
 The app is in English. This manual names buttons as they appear on screen.  
-Date: December 20, 2026.
+Date: December 21, 2026.
 
 Always open: http://127.0.0.1:9920/  
-If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=26` to the URL.
+If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=33` to the URL.
 
 ---
 
@@ -46,7 +46,7 @@ If n8n is down you can still Plan/Build locally; there will be no live publish a
 | **Leads** | Hunt public companies; Accept into CRM |
 | Opportunities | New Lead → Won/Lost |
 | **Marketing** | Week, Plan/Build, pieces |
-| **Automation** | Marketing minds + n8n canvas |
+| **Automation** | AI planner (channels · days · hours) + minds + n8n canvas |
 | Sites | `/book` form |
 | Reputation | Ask for a review (opens Google Search; no GBP) |
 | Reporting | Real counts |
@@ -119,6 +119,16 @@ Nothing publishes while the queue is Off. Automate also does not turn the timer 
 **Automate** button (Marketing, Queue, or Automation). Installs/updates the team in n8n and, if the line is empty, lines up approved pieces.
 
 Then open **Automation** (title **Marketing minds**):
+
+### AI automation planner (top of Automation)
+
+Live strip refreshes while the page is open: queue On/Off, ready / in line / posted, IG·TT·YT counts, sentiment of posted work, next due time, OCR status.
+
+1. Choose **Instagram / TikTok / YouTube**, weekdays, Chicago hours, stills vs reels, posts/week, review-after hours, and whether only gate-passed pieces may enter.
+2. **Generate plan with AI** → proposed day/hour/channel slots (DeepSeek when connected; otherwise a heuristic from your windows). Queue stays **Off**.
+3. Tick the slots you want → **Apply slots to queue**.
+4. **Save timer** / **Turn queue on** here or in Posting queue. Generating or applying a plan never arms the queue by itself.
+5. **Refresh posted data** runs Network reviewer and updates sentiment/counts. OCR panel shows what Sight read (or that Tesseract is missing — brightness-only until installed).
 
 | Card | Job |
 |---|---|

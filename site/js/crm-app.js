@@ -340,9 +340,14 @@ function architectBannerHtml(sel) {
   const g = sel.gate;
   if (!g) return arch;
   const n = (g.issues || []).filter((i) => i.severity === 'block').length;
+  const sight = g.sight || {};
+  const ocrMiss = (g.issues || []).find((i) => i.code === 'ocr_miss');
+  const ocrLine = sight.ocr
+    ? `OCR read: “${String(sight.ocr).slice(0, 90)}${String(sight.ocr).length > 90 ? '…' : ''}”`
+    : (ocrMiss ? ocrMiss.label : (sight.brightness != null ? `Sight brightness ${sight.brightness}/255 · no lettering OCR yet` : ''));
   const gate = g.ok
-    ? `<p class="st-arch ok">Quality gate ${g.score}/100 · auditor · sight · director.</p>`
-    : `<p class="st-arch warn">Quality gate blocked (${n} deformit${n === 1 ? 'y' : 'ies'}). ${(g.issues || []).filter((i) => i.severity === 'block').map((i) => i.label).slice(0, 3).join(' · ') || 'Run Quality gate'}.</p>`;
+    ? `<p class="st-arch ok">Quality gate ${g.score}/100 · auditor · sight · director.${ocrLine ? `<br><small>${esc(ocrLine)}</small>` : ''}</p>`
+    : `<p class="st-arch warn">Quality gate blocked (${n} deformit${n === 1 ? 'y' : 'ies'}). ${(g.issues || []).filter((i) => i.severity === 'block').map((i) => i.label).slice(0, 3).join(' · ') || 'Run Quality gate'}.${ocrLine ? `<br><small>${esc(ocrLine)}</small>` : ''}</p>`;
   return arch + gate;
 }
 
@@ -466,12 +471,17 @@ function tags(c) {
 }
 
 let queuePoll = 0;
+let autoPoll = 0;
 function stopQueuePoll() {
   if (queuePoll) { clearInterval(queuePoll); queuePoll = 0; }
+}
+function stopAutoPoll() {
+  if (autoPoll) { clearInterval(autoPoll); autoPoll = 0; }
 }
 
 async function render() {
   stopQueuePoll();
+  stopAutoPoll();
   const v = state.view;
   if (v === 'dashboard') return viewDashboard();
   if (v === 'contacts' && state.id) return viewContact(state.id);
@@ -1761,8 +1771,149 @@ async function viewPostingQueue() {
   }
 }
 
+function plannerReadPrefs() {
+  const dayKeys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const channels = {
+    instagram: !!$('plChIg')?.checked,
+    tiktok: !!$('plChTt')?.checked,
+    youtube: !!$('plChYt')?.checked,
+  };
+  const days = {};
+  for (const d of dayKeys) days[d] = !!$(`plDay_${d}`)?.checked;
+  return {
+    channels,
+    days,
+    hours: { start: $('plStart')?.value || '08:00', end: $('plEnd')?.value || '17:00' },
+    media: $('plMedia')?.value || 'both',
+    postsPerWeek: Number($('plCount')?.value) || 5,
+    reviewHours: Number($('plReview')?.value) || 48,
+    requireGate: !!$('plGate')?.checked,
+    brief: $('plBrief')?.value || '',
+  };
+}
+
+function plannerPanelHtml(plan) {
+  const prefs = plan?.prefs || {};
+  const live = plan?.live || {};
+  const counts = live.counts || {};
+  const chQ = live.channelsQueued || {};
+  const days = prefs.days || {};
+  const ch = prefs.channels || {};
+  const proposal = plan?.proposal || prefs.lastProposal || null;
+  const slots = proposal?.slots || [];
+  const ocr = live.ocr || {};
+  const dayMeta = [
+    ['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'],
+    ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun'],
+  ];
+  return `
+    <section class="pl-desk" id="plannerDesk">
+      <div class="pl-live" id="plLive">
+        <div class="pl-stat"><span>Queue</span><b class="${live.queueOn ? 'on' : 'off'}">${live.queueOn ? 'On' : 'Off'}</b></div>
+        <div class="pl-stat"><span>Ready</span><b>${counts.ready || 0}</b></div>
+        <div class="pl-stat"><span>In line</span><b>${counts.queued || 0}</b></div>
+        <div class="pl-stat"><span>Posted</span><b>${counts.posted || 0}</b></div>
+        <div class="pl-stat"><span>IG / TT / YT</span><b>${chQ.instagram || 0} · ${chQ.tiktok || 0} · ${chQ.youtube || 0}</b></div>
+        <div class="pl-stat"><span>Sentiment</span><b>${esc(live.sentiment || 'unavailable')}</b></div>
+        <div class="pl-stat"><span>Next</span><b>${live.next ? esc(`${live.next.date || ''} ${live.next.time || ''}`.trim() + ' CT') : '—'}</b></div>
+        <div class="pl-stat"><span>OCR</span><b class="${ocr.installed ? 'on' : 'off'}">${ocr.installed ? 'Tesseract on' : 'Brightness only'}</b></div>
+      </div>
+      <div class="pl-grid">
+        <div class="pl-card">
+          <div class="st-kicker">AI automation planner</div>
+          <h3>Plan the week with the minds</h3>
+          <p class="st-note">Pick channels, media, days and Chicago hours. Generate a plan — Studio lines approved pieces into the queue. Queue stays <b>Off</b> until you turn it on.</p>
+          <label>Brief for the planner</label>
+          <textarea id="plBrief" rows="2" placeholder="Facility directors, drain rings before freeze, no storm hype…">${esc(prefs.brief || '')}</textarea>
+          <div class="pl-row">
+            <label class="pl-check"><input type="checkbox" id="plChIg" ${ch.instagram !== false ? 'checked' : ''}> Instagram</label>
+            <label class="pl-check"><input type="checkbox" id="plChTt" ${ch.tiktok !== false ? 'checked' : ''}> TikTok</label>
+            <label class="pl-check"><input type="checkbox" id="plChYt" ${ch.youtube !== false ? 'checked' : ''}> YouTube</label>
+          </div>
+          <div class="pl-row pl-days">
+            ${dayMeta.map(([k, l]) => `<label class="pl-check"><input type="checkbox" id="plDay_${k}" ${days[k] !== false ? 'checked' : ''}> ${l}</label>`).join('')}
+          </div>
+          <div class="pl-row pl-times">
+            <label>From <input id="plStart" type="time" value="${esc(prefs.hours?.start || '08:00')}"></label>
+            <label>To <input id="plEnd" type="time" value="${esc(prefs.hours?.end || '17:00')}"></label>
+            <label>Media
+              <select id="plMedia">
+                <option value="both" ${prefs.media === 'both' ? 'selected' : ''}>Stills + reels</option>
+                <option value="still" ${prefs.media === 'still' ? 'selected' : ''}>Stills only</option>
+                <option value="reel" ${prefs.media === 'reel' ? 'selected' : ''}>Reels only</option>
+              </select>
+            </label>
+            <label>Posts / week <input id="plCount" type="number" min="1" max="14" value="${esc(prefs.postsPerWeek || 5)}"></label>
+          </div>
+          <div class="pl-row pl-times">
+            <label>Review after (hours) <input id="plReview" type="number" min="6" max="168" step="6" value="${esc(prefs.reviewHours || 48)}"></label>
+            <label class="pl-check"><input type="checkbox" id="plGate" ${prefs.requireGate !== false ? 'checked' : ''}> Only gate-passed pieces</label>
+          </div>
+          <div class="st-actions pl-actions">
+            <button class="btn" id="plSave">Save settings</button>
+            <button class="btn primary" id="plPropose">Generate plan with AI</button>
+            <button class="btn" id="plApply" ${slots.length ? '' : 'disabled'}>Apply slots to queue</button>
+            <button class="btn ghost" id="plOpenQueue">Posting queue · timer</button>
+          </div>
+          <p class="st-note" id="plNote">${esc(proposal?.note || live.reviewNote || 'Live counts refresh while this page is open.')}</p>
+        </div>
+        <div class="pl-card">
+          <div class="st-kicker">Timer · revision · OCR</div>
+          <h3>${live.queueOn ? 'Queue is on' : 'Cadence stays Off by default'}</h3>
+          <p class="st-note">Interval ${esc(intervalLabel(live.intervalMinutes || 240))} · first ${live.startAt ? esc(fmtWhen(live.startAt)) : 'not set'} · Publish Router ${live.publishRouter ? 'connected' : 'not connected'} · DeepSeek ${live.deepseek ? 'on' : 'off'}</p>
+          <label>Interval (minutes)</label>
+          <input id="plMins" type="number" min="5" max="1440" step="5" value="${esc(live.intervalMinutes || 240)}">
+          <label>First post (Chicago)</label>
+          <input id="plQStart" type="datetime-local" value="${esc(isoToChicagoLocal(live.startAt))}">
+          <div class="st-actions pl-actions">
+            <button class="btn" id="plSaveTimer">Save timer</button>
+            <button class="btn ${live.queueOn ? '' : 'primary'}" id="plArm">${live.queueOn ? 'Pause queue' : 'Turn queue on'}</button>
+            <button class="btn ghost" id="plReviewNow">Refresh posted data</button>
+          </div>
+          <p class="st-note ${ocr.installed ? 'ok' : 'warn'}">${esc(ocr.note || '')}</p>
+          <div class="st-kicker">Sight on recent pieces</div>
+          ${(plan?.gates || []).slice(0, 4).map((g) => `
+            <button type="button" class="pl-gate" data-gate="${esc(g.id)}">
+              <b>${esc(g.title)}</b>
+              <small>Gate ${g.gate?.score ?? '—'} · ${g.gate?.ocr ? `OCR “${esc(String(g.gate.ocr).slice(0, 48))}”` : (g.gate?.ocrMiss ? 'OCR missing' : `brightness ${g.gate?.brightness ?? '—'}`)}</small>
+            </button>`).join('') || '<p class="empty">Run Quality gate on a piece to see OCR here.</p>'}
+          <div class="st-kicker">Posted / sentiment</div>
+          <p class="st-note">${esc(live.reviewNote || '')}${live.reviewAt ? ` · ${esc(fmtWhen(live.reviewAt))}` : ''}</p>
+          ${(live.reviewPieces || []).slice(0, 3).map((p) => `<div class="row"><span>${esc(p.title || p.id)} · ${esc(p.channel || '')}</span><small>${p.views != null ? p.views + ' views' : (p.score != null ? 'score ' + p.score : '—')}</small></div>`).join('') || '<p class="empty">Nothing scored yet. Refresh after real posts.</p>'}
+        </div>
+        <div class="pl-card pl-slots">
+          <div class="st-kicker">Proposed slots ${proposal?.via ? `· ${esc(proposal.via)}` : ''}${proposal?.at ? ` · ${esc(fmtWhen(proposal.at))}` : ''}</div>
+          <h3>${slots.length ? `${slots.length} posts planned` : 'No plan yet'}</h3>
+          <div class="pl-slot-list" id="plSlotList">
+            ${slots.map((s, i) => `
+              <label class="pl-slot">
+                <input type="checkbox" data-slot="${i}" checked>
+                <span class="st-thumb">${s.imageUrl ? `<img src="${esc(s.imageUrl)}" alt="">` : ''}</span>
+                <span>
+                  <em>${esc((s.channel || '').toUpperCase())} · ${esc(s.ymd || '')} ${esc(s.hm || '')} CT · ${esc(s.media || '')}</em>
+                  <b>${esc(s.title || s.assetId)}</b>
+                  <small>${esc(s.why || '')}</small>
+                </span>
+              </label>`).join('') || '<p class="empty">Generate a plan to choose days, hours, and channels.</p>'}
+          </div>
+          <div class="st-kicker">Pool · approved media</div>
+          <div class="pl-pool">
+            ${(plan?.pool || []).slice(0, 8).map((a) => `
+              <button type="button" class="pl-pool-item" data-pool="${esc(a.id)}">
+                <span class="st-thumb">${a.imageUrl ? `<img src="${esc(a.imageUrl)}" alt="">` : (a.videoUrl ? '<i class="pq-vid"></i>' : '')}</span>
+                <span><b>${esc(a.title)}</b><small>${esc(a.media)} · gate ${a.gate?.score ?? '—'}</small></span>
+              </button>`).join('') || '<p class="empty">Approve pieces in Marketing first.</p>'}
+          </div>
+        </div>
+      </div>
+    </section>`;
+}
+
 async function viewAutomation() {
-  const eco = await api('/api/ecosystem').catch((e) => ({ error: e.message, minds: [], pills: [], memory: [], thinking: [], database: {}, mcp: {}, n8n: {} }));
+  const [eco, plan] = await Promise.all([
+    api('/api/ecosystem').catch((e) => ({ error: e.message, minds: [], pills: [], memory: [], thinking: [], database: {}, mcp: {}, n8n: {} })),
+    api('/api/automation/planner').catch(() => ({ prefs: {}, live: {}, pool: [], gates: [], proposal: null })),
+  ]);
   paintN8n(eco.n8n || {});
   const minds = eco.minds || [];
   const live = minds.filter((m) => m.id);
@@ -1777,12 +1928,12 @@ async function viewAutomation() {
   const db = eco.database || {};
   const missing = minds.filter((m) => !m.installed).length;
   $('main').innerHTML = `
-    <div class="minds-desk">
+    <div class="minds-desk has-planner">
       <header class="minds-top">
         <div>
           <div class="st-kicker">Supreme Roofing · n8n tag supreme-roofing</div>
           <h2>Marketing minds</h2>
-          <p class="st-sub">${eco.n8n?.authOk ? 'Connected to n8n. Studio holds the book. These minds call it over HTTP.' : (eco.n8n?.error || 'n8n is not connected. Paste the API key under Connectors, then Automate.')}</p>
+          <p class="st-sub">${eco.n8n?.authOk ? 'Connected to n8n. Studio holds the book. Plan channels and timing below — minds execute after you approve.' : (eco.n8n?.error || 'n8n is not connected. Paste the API key under Connectors, then Automate.')}</p>
           ${ecoPillsHtml(eco)}
         </div>
         <div class="minds-top-actions">
@@ -1800,6 +1951,7 @@ async function viewAutomation() {
             <b>${esc(m.title)}</b>
           </button>`).join('')}
       </div>
+      ${plannerPanelHtml(plan)}
       <div class="auto-body">
         <iframe class="auto-frame" title="n8n mind" src="${esc(frame)}" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
         <aside class="minds-rail">
@@ -1871,6 +2023,110 @@ async function viewAutomation() {
       location.hash = '#/reporting';
     } catch (e) { toast(e.message); $('revGo').disabled = false; }
   };
+
+  const plSave = $('plSave');
+  if (plSave) plSave.onclick = async () => {
+    try {
+      const out = await api('/api/automation/planner', { method: 'POST', body: { action: 'save', ...plannerReadPrefs() } });
+      toast(out.note || 'Planner saved');
+      viewAutomation();
+    } catch (e) { toast(e.message); }
+  };
+  const plPropose = $('plPropose');
+  if (plPropose) plPropose.onclick = async () => {
+    plPropose.disabled = true;
+    toast('Week desk / AI is proposing slots…');
+    try {
+      const out = await api('/api/automation/planner', { method: 'POST', body: { action: 'propose', ...plannerReadPrefs() } });
+      toast(out.note || 'Plan ready');
+      viewAutomation();
+    } catch (e) { toast(e.message); plPropose.disabled = false; }
+  };
+  const plApply = $('plApply');
+  if (plApply) plApply.onclick = async () => {
+    const all = plan?.proposal?.slots || [];
+    const picked = [];
+    $('main').querySelectorAll('[data-slot]').forEach((el) => {
+      if (el.checked && all[Number(el.dataset.slot)]) picked.push(all[Number(el.dataset.slot)]);
+    });
+    if (!picked.length) return toast('Select at least one slot');
+    plApply.disabled = true;
+    try {
+      const out = await api('/api/automation/planner', { method: 'POST', body: { action: 'apply', slots: picked } });
+      toast(out.note || out.applied?.note || 'Slots applied');
+      viewAutomation();
+    } catch (e) { toast(e.message); plApply.disabled = false; }
+  };
+  const plOpenQueue = $('plOpenQueue');
+  if (plOpenQueue) plOpenQueue.onclick = () => { location.hash = '#/marketing/queue'; };
+  const plSaveTimer = $('plSaveTimer');
+  if (plSaveTimer) plSaveTimer.onclick = async () => {
+    try {
+      const out = await api('/api/automation/planner', {
+        method: 'POST',
+        body: { action: 'timer', intervalMinutes: Number($('plMins')?.value) || 240, startAt: $('plQStart')?.value || '' },
+      });
+      toast(out.note || 'Timer saved');
+      viewAutomation();
+    } catch (e) { toast(e.message); }
+  };
+  const plArm = $('plArm');
+  if (plArm) plArm.onclick = async () => {
+    const on = !plan?.live?.queueOn;
+    if (on && !(plan?.live?.counts?.queued) && !(plan?.live?.counts?.ready)) {
+      toast('Add approved pieces or apply a plan first');
+      return;
+    }
+    try {
+      const out = await api('/api/automation/planner', {
+        method: 'POST',
+        body: {
+          action: 'timer',
+          on,
+          intervalMinutes: Number($('plMins')?.value) || 240,
+          startAt: $('plQStart')?.value || '',
+        },
+      });
+      toast(out.note || (on ? 'Queue on' : 'Queue paused'));
+      viewAutomation();
+    } catch (e) { toast(e.message); }
+  };
+  const plReviewNow = $('plReviewNow');
+  if (plReviewNow) plReviewNow.onclick = async () => {
+    plReviewNow.disabled = true;
+    toast('Reading posted pieces…');
+    try {
+      await api('/api/network/review', { method: 'POST', body: { source: 'studio' } });
+      toast('Posted data refreshed');
+      viewAutomation();
+    } catch (e) { toast(e.message); plReviewNow.disabled = false; }
+  };
+  $('main').querySelectorAll('[data-gate], [data-pool]').forEach((b) => {
+    b.onclick = () => goMkt(b.dataset.gate || b.dataset.pool);
+  });
+
+  autoPoll = setInterval(async () => {
+    if (state.view !== 'automation') return stopAutoPoll();
+    const a = document.activeElement;
+    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')) return;
+    try {
+      const liveSnap = await api('/api/automation/planner');
+      const box = $('plLive');
+      if (!box || !liveSnap?.live) return;
+      const L = liveSnap.live;
+      const C = L.counts || {};
+      const Q = L.channelsQueued || {};
+      box.innerHTML = `
+        <div class="pl-stat"><span>Queue</span><b class="${L.queueOn ? 'on' : 'off'}">${L.queueOn ? 'On' : 'Off'}</b></div>
+        <div class="pl-stat"><span>Ready</span><b>${C.ready || 0}</b></div>
+        <div class="pl-stat"><span>In line</span><b>${C.queued || 0}</b></div>
+        <div class="pl-stat"><span>Posted</span><b>${C.posted || 0}</b></div>
+        <div class="pl-stat"><span>IG / TT / YT</span><b>${Q.instagram || 0} · ${Q.tiktok || 0} · ${Q.youtube || 0}</b></div>
+        <div class="pl-stat"><span>Sentiment</span><b>${esc(L.sentiment || 'unavailable')}</b></div>
+        <div class="pl-stat"><span>Next</span><b>${L.next ? esc(`${L.next.date || ''} ${L.next.time || ''}`.trim() + ' CT') : '—'}</b></div>
+        <div class="pl-stat"><span>OCR</span><b class="${L.ocr?.installed ? 'on' : 'off'}">${L.ocr?.installed ? 'Tesseract on' : 'Brightness only'}</b></div>`;
+    } catch { /* keep last strip */ }
+  }, 12000);
 }
 
 async function viewSites() {

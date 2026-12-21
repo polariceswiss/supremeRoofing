@@ -2121,6 +2121,390 @@ function applyWeekSlots(slots) {
   return { added: applied.length, slots: applied, on: !!q.on, counts: queueSnapshot().counts, week: weekBoard(), note: applied.length ? `Week desk wrote ${applied.length} slots. Turn the queue on to post.` : 'No new slots. Approve pieces, or they are already in line.' };
 }
 
+const PLANNER_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+function defaultAutomationPlanner() {
+  return {
+    channels: { instagram: true, tiktok: true, youtube: true },
+    days: { mon: true, tue: true, wed: true, thu: true, fri: true, sat: true, sun: false },
+    hours: { start: '08:00', end: '17:00' },
+    media: 'both',
+    postsPerWeek: 5,
+    reviewHours: 48,
+    requireGate: true,
+    brief: '',
+    lastProposal: null,
+    updatedAt: '',
+  };
+}
+
+function automationPlannerDoc() {
+  const cur = dbState.docs['automation/planner'];
+  if (cur && typeof cur === 'object') {
+    const base = defaultAutomationPlanner();
+    cur.channels = { ...base.channels, ...(cur.channels || {}) };
+    cur.days = { ...base.days, ...(cur.days || {}) };
+    cur.hours = { ...base.hours, ...(cur.hours || {}) };
+    if (!['still', 'reel', 'both'].includes(cur.media)) cur.media = 'both';
+    cur.postsPerWeek = Math.max(1, Math.min(14, Number(cur.postsPerWeek) || 5));
+    cur.reviewHours = Math.max(6, Math.min(168, Number(cur.reviewHours) || 48));
+    cur.requireGate = cur.requireGate !== false;
+    cur.brief = String(cur.brief || '').slice(0, 800);
+    return cur;
+  }
+  const fresh = defaultAutomationPlanner();
+  dbState.docs['automation/planner'] = fresh;
+  return fresh;
+}
+
+function tesseractStatus() {
+  const winTess = 'C:\\Program Files\\Tesseract-OCR\\tesseract.exe';
+  if (existsSync(winTess)) return { installed: true, path: winTess, note: 'OCR reads lettering in artwork before publish.' };
+  return {
+    installed: false,
+    path: '',
+    note: 'Tesseract is not installed. Sight still checks brightness; lettering OCR stays info-only until you install Tesseract-OCR.',
+  };
+}
+
+function plannerAssetBrief(a) {
+  const gate = a.gate || {};
+  const sight = gate.sight || {};
+  const media = a.videoUrl ? 'reel' : 'still';
+  return {
+    id: a.id,
+    title: a.title || 'Untitled',
+    channel: normalizeChannel(a.channel),
+    media,
+    imageUrl: a.imageUrl || '',
+    videoUrl: a.videoUrl || '',
+    approved: !!a.approved && !a.discarded,
+    status: a.status || '',
+    headline: a.headline || a.memorable || '',
+    gate: {
+      ok: gate.ok !== false,
+      score: gate.score || null,
+      ocr: String(sight.ocr || '').slice(0, 160),
+      brightness: sight.brightness ?? null,
+      engines: sight.engine || [],
+      blocks: (gate.issues || []).filter((i) => i.severity === 'block').map((i) => i.label).slice(0, 3),
+      warns: (gate.issues || []).filter((i) => i.severity === 'warn').map((i) => i.label).slice(0, 3),
+      ocrMiss: (gate.issues || []).some((i) => i.code === 'ocr_miss'),
+    },
+  };
+}
+
+function listPlannerPool(prefs) {
+  const snap = queueSnapshot();
+  const want = prefs.media || 'both';
+  const channels = prefs.channels || {};
+  const ids = [];
+  for (const a of snap.ready || []) if (a?.id) ids.push(a.id);
+  for (const row of snap.fila || []) {
+    if ((row.status === 'scheduled' || row.status === 'publishing') && row.assetId) ids.push(row.assetId);
+  }
+  const seen = new Set();
+  const unique = [];
+  for (const id of ids) {
+    if (seen.has(id) || !getAsset(id)) continue;
+    seen.add(id);
+    unique.push(plannerAssetBrief(packAsset(id)));
+  }
+  return unique.filter((a) => {
+    if (channels.instagram === false && a.channel === 'instagram') return false;
+    if (channels.tiktok === false && a.channel === 'tiktok') return false;
+    if (channels.youtube === false && a.channel === 'youtube') return false;
+    if (want === 'still' && a.media !== 'still') return false;
+    if (want === 'reel' && a.media !== 'reel') return false;
+    if (prefs.requireGate && a.gate && a.gate.ok === false) return false;
+    return true;
+  });
+}
+
+function allowedPlannerDays(prefs) {
+  const days = prefs.days || {};
+  return PLANNER_DAYS.filter((d) => days[d] !== false);
+}
+
+function hmInWindow(hm, start, end) {
+  const toMin = (x) => {
+    const [h, m] = String(x || '09:00').split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  const n = toMin(hm);
+  return n >= toMin(start) && n <= toMin(end);
+}
+
+function nextPlannerSlotsHeuristic(prefs, pool) {
+  const allowed = allowedPlannerDays(prefs);
+  if (!allowed.length || !pool.length) return [];
+  const startHm = String(prefs.hours?.start || '08:00').slice(0, 5);
+  const endHm = String(prefs.hours?.end || '17:00').slice(0, 5);
+  const startMin = (() => {
+    const [h, m] = startHm.split(':').map(Number);
+    return (h || 8) * 60 + (m || 0);
+  })();
+  const endMin = (() => {
+    const [h, m] = endHm.split(':').map(Number);
+    return (h || 17) * 60 + (m || 0);
+  })();
+  const mid = Math.round((startMin + endMin) / 2);
+  const times = [
+    startHm,
+    `${String(Math.floor(mid / 60)).padStart(2, '0')}:${String(mid % 60).padStart(2, '0')}`,
+    endHm,
+  ].filter((t, i, arr) => arr.indexOf(t) === i && hmInWindow(t, startHm, endHm));
+  const mon = chicagoMondayYmd();
+  const thisMonIso = chicagoLocalToIso(mon, '09:00');
+  const weekStart = Date.parse(thisMonIso) > Date.now() ? mon : addYmdServer(mon, 7);
+  const dayIndex = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
+  const channelCycle = ['instagram', 'tiktok', 'youtube'].filter((c) => prefs.channels?.[c] !== false);
+  const n = Math.min(Number(prefs.postsPerWeek) || 5, pool.length, allowed.length * Math.max(1, times.length));
+  const slots = [];
+  for (let i = 0; i < n; i++) {
+    const dayKey = allowed[i % allowed.length];
+    const ymd = addYmdServer(weekStart, dayIndex[dayKey] || 0);
+    const hm = times[i % times.length] || startHm;
+    const asset = pool[i % pool.length];
+    const channel = channelCycle[i % channelCycle.length] || asset.channel;
+    slots.push({
+      assetId: asset.id,
+      channel,
+      ymd,
+      hm,
+      why: `Heuristic: ${asset.media} for ${channel} on ${dayKey.toUpperCase()} inside your window.`,
+      title: asset.title,
+      media: asset.media,
+      imageUrl: asset.imageUrl,
+    });
+  }
+  return slots;
+}
+
+async function proposeAutomationPlan(prefs) {
+  const pool = listPlannerPool(prefs);
+  const allowed = allowedPlannerDays(prefs);
+  if (!pool.length) {
+    return {
+      ok: false,
+      via: 'none',
+      slots: [],
+      note: 'Approve pieces (and pass the gate if required) before the planner can schedule them.',
+      pool,
+    };
+  }
+  const mon = chicagoMondayYmd();
+  const thisMonIso = chicagoLocalToIso(mon, '09:00');
+  const weekStart = Date.parse(thisMonIso) > Date.now() ? mon : addYmdServer(mon, 7);
+  const catalog = pool.slice(0, 12).map((a) => ({
+    assetId: a.id,
+    title: a.title,
+    media: a.media,
+    channel: a.channel,
+    headline: a.headline,
+    gateScore: a.gate?.score,
+  }));
+  const prompt = `You are the Week desk for Supreme Roofing LLC (Palatine, IL). Plan social posts for the next commercial week.
+Rules:
+- Use ONLY assetIds from the catalog. Never invent ids or customers.
+- Channels only: instagram, tiktok, youtube — and only those enabled: ${JSON.stringify(prefs.channels)}.
+- Allowed weekdays (keys): ${allowed.join(', ')}. ymd must fall on those weekdays starting from weekStart ${weekStart}.
+- Local times America/Chicago between ${prefs.hours?.start || '08:00'} and ${prefs.hours?.end || '17:00'} (HH:MM).
+- Prefer media type "${prefs.media}". postsPerWeek target: ${prefs.postsPerWeek}.
+- Brief from Polar: ${String(prefs.brief || 'facility directors, drains and seams, no storm-chaser hype').slice(0, 400)}
+- Queue stays Off after this plan. Polar turns it on separately.
+Return ONLY JSON {"slots":[{"assetId":"AST-…","channel":"instagram|tiktok|youtube","ymd":"YYYY-MM-DD","hm":"HH:MM","why":"short"}],"note":"one sentence"}.
+Catalog: ${JSON.stringify(catalog)}`;
+  let slots = [];
+  let via = 'heuristic';
+  let note = '';
+  try {
+    const ai = await askCognitionJson(prompt, 'automation_planner', 0.2);
+    if (ai.ok && Array.isArray(ai.data?.slots)) {
+      const ids = new Set(pool.map((p) => p.id));
+      slots = ai.data.slots
+        .map((s) => {
+          const assetId = String(s.assetId || '').trim();
+          if (!ids.has(assetId)) return null;
+          const asset = pool.find((p) => p.id === assetId);
+          const channel = normalizeChannel(s.channel || asset.channel);
+          if (prefs.channels?.[channel] === false) return null;
+          const ymd = String(s.ymd || '').slice(0, 10);
+          const hm = String(s.hm || prefs.hours?.start || '09:00').slice(0, 5);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !/^\d{2}:\d{2}$/.test(hm)) return null;
+          if (!hmInWindow(hm, prefs.hours?.start || '08:00', prefs.hours?.end || '17:00')) return null;
+          return {
+            assetId,
+            channel,
+            ymd,
+            hm,
+            why: String(s.why || '').slice(0, 200),
+            title: asset.title,
+            media: asset.media,
+            imageUrl: asset.imageUrl,
+          };
+        })
+        .filter(Boolean)
+        .slice(0, Math.max(1, Number(prefs.postsPerWeek) || 5));
+      if (slots.length) {
+        via = ai.provider || 'ai';
+        note = String(ai.data.note || `AI proposed ${slots.length} slots. Queue stays Off until you turn it on.`).slice(0, 280);
+      }
+    }
+  } catch { /* fall through */ }
+  if (!slots.length) {
+    slots = nextPlannerSlotsHeuristic(prefs, pool);
+    via = 'heuristic';
+    note = `Lined up ${slots.length} slots from your windows (AI unavailable or returned nothing usable). Queue stays Off.`;
+  }
+  return { ok: true, via, slots, note, pool };
+}
+
+function saveAutomationPlannerPrefs(body = {}) {
+  const doc = automationPlannerDoc();
+  if (body.channels && typeof body.channels === 'object') {
+    for (const k of ['instagram', 'tiktok', 'youtube']) {
+      if (typeof body.channels[k] === 'boolean') doc.channels[k] = body.channels[k];
+    }
+  }
+  if (body.days && typeof body.days === 'object') {
+    for (const k of PLANNER_DAYS) {
+      if (typeof body.days[k] === 'boolean') doc.days[k] = body.days[k];
+    }
+  }
+  if (body.hours && typeof body.hours === 'object') {
+    if (body.hours.start) doc.hours.start = String(body.hours.start).slice(0, 5);
+    if (body.hours.end) doc.hours.end = String(body.hours.end).slice(0, 5);
+  }
+  if (['still', 'reel', 'both'].includes(body.media)) doc.media = body.media;
+  if (body.postsPerWeek != null) doc.postsPerWeek = Math.max(1, Math.min(14, Number(body.postsPerWeek) || 5));
+  if (body.reviewHours != null) doc.reviewHours = Math.max(6, Math.min(168, Number(body.reviewHours) || 48));
+  if (typeof body.requireGate === 'boolean') doc.requireGate = body.requireGate;
+  if (body.brief != null) doc.brief = String(body.brief).slice(0, 800);
+  doc.updatedAt = new Date().toISOString();
+  saveDbNow();
+  return doc;
+}
+
+async function automationPlannerSnapshot(opts = {}) {
+  const prefs = automationPlannerDoc();
+  const q = queueSnapshot();
+  const review = dbState.docs['network/latest'] || null;
+  const tess = tesseractStatus();
+  const recentGate = Object.entries(dbState.docs)
+    .filter(([k, v]) => k.startsWith('assets/') && !k.includes('/versions/') && v?.gate)
+    .map(([k, v]) => plannerAssetBrief({ ...v, id: v.id || k.slice('assets/'.length) }))
+    .sort((a, b) => String(b.gate?.score || 0) - String(a.gate?.score || 0))
+    .slice(0, 8);
+  const posted = scheduleEntries().filter((s) => s.status === 'published');
+  const sentiment = review?.summary?.sentiment || review?.sentiment || (review?.pieces?.length ? 'scored' : 'unavailable');
+  const live = {
+    at: new Date().toISOString(),
+    queueOn: !!q.on,
+    intervalMinutes: q.intervalMinutes || 240,
+    startAt: q.startAt || '',
+    next: q.next || null,
+    counts: {
+      ready: q.counts?.ready || 0,
+      queued: q.counts?.queued || 0,
+      posted: q.counts?.posted || posted.length || 0,
+      discarded: q.counts?.discarded || 0,
+      failed: (q.fila || []).filter((x) => x.status === 'failed' || x.status === 'blocked').length,
+    },
+    channelsQueued: {
+      instagram: (q.fila || []).filter((x) => x.channel === 'instagram' && (x.status === 'scheduled' || x.status === 'publishing')).length,
+      tiktok: (q.fila || []).filter((x) => x.channel === 'tiktok' && (x.status === 'scheduled' || x.status === 'publishing')).length,
+      youtube: (q.fila || []).filter((x) => x.channel === 'youtube' && (x.status === 'scheduled' || x.status === 'publishing')).length,
+    },
+    sentiment,
+    reviewAt: review?.at || '',
+    reviewNote: review?.note || (review ? 'Last network review is on file.' : 'No review yet. Run Network reviewer after something has posted.'),
+    reviewPieces: (review?.pieces || []).slice(0, 6).map((p) => ({
+      id: p.assetId || p.id,
+      title: p.title || '',
+      channel: p.channel || '',
+      views: p.views ?? p.metrics?.views ?? null,
+      score: p.score ?? null,
+      issues: (p.issues || []).slice(0, 2),
+    })),
+    ocr: tess,
+    publishRouter: !!process.env.PUBLISH_WEBHOOK_URL,
+    deepseek: !!process.env.DEEPSEEK_API_KEY,
+  };
+  return {
+    ok: true,
+    prefs,
+    live,
+    week: weekBoard(),
+    proposal: prefs.lastProposal || null,
+    pool: listPlannerPool(prefs),
+    gates: recentGate,
+    queue: { on: !!q.on, fila: (q.fila || []).slice(0, 12), ready: (q.ready || []).slice(0, 12) },
+    refreshed: !!opts.refreshed,
+  };
+}
+
+async function handleAutomationPlanner(method, body = {}) {
+  if (method === 'GET') return automationPlannerSnapshot({ refreshed: true });
+  const action = String(body.action || 'save').toLowerCase();
+  if (action === 'save' || action === 'prefs') {
+    saveAutomationPlannerPrefs(body);
+    return { ...(await automationPlannerSnapshot()), note: 'Planner settings saved. Queue was not turned on.' };
+  }
+  if (action === 'refresh' || action === 'live') {
+    return automationPlannerSnapshot({ refreshed: true });
+  }
+  if (action === 'propose' || action === 'plan') {
+    const prefs = saveAutomationPlannerPrefs(body);
+    const proposal = await proposeAutomationPlan(prefs);
+    prefs.lastProposal = {
+      at: new Date().toISOString(),
+      via: proposal.via,
+      note: proposal.note,
+      slots: proposal.slots,
+    };
+    prefs.updatedAt = prefs.lastProposal.at;
+    saveDbNow();
+    return { ...(await automationPlannerSnapshot()), proposal: prefs.lastProposal, note: proposal.note };
+  }
+  if (action === 'apply') {
+    const prefs = automationPlannerDoc();
+    const slots = Array.isArray(body.slots) && body.slots.length
+      ? body.slots
+      : (prefs.lastProposal?.slots || []);
+    const applied = applyWeekSlots(slots);
+    return {
+      ...(await automationPlannerSnapshot()),
+      applied,
+      note: applied.note,
+    };
+  }
+  if (action === 'timer') {
+    const q = postingQueueDoc();
+    if (body.intervalMinutes != null) q.intervalMinutes = Math.max(5, Math.min(1440, Number(body.intervalMinutes) || 240));
+    if (body.startAt) {
+      const s = String(body.startAt);
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) {
+        const [ymd, hm] = s.split('T');
+        q.startAt = chicagoLocalToIso(ymd, hm);
+      } else q.startAt = s;
+    }
+    if (typeof body.on === 'boolean') {
+      // Explicit only — propose/apply never sets on.
+      q.on = !!body.on;
+      for (const row of q.items || []) {
+        const sch = dbState.docs['schedule/' + row.id];
+        if (sch && sch.status === 'scheduled') sch.autoPublish = !!q.on;
+      }
+    }
+    if (!q.startAt) q.startAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    relayoutQueueTimes();
+    saveDbNow();
+    return { ...(await automationPlannerSnapshot()), note: q.on ? 'Queue is on.' : 'Timer saved. Queue stays Off until you turn it on.' };
+  }
+  throw new HttpError(400, 'Unknown planner action');
+}
+
 async function probeMcp() {
   const base = String(process.env.N8N_API_URL || 'http://127.0.0.1:5678').replace(/\/+$/, '');
   const path = '/mcp-server/http';
@@ -2197,8 +2581,15 @@ async function ecosystemSnapshot() {
       { step: 'Build', detail: 'Composes PNG or MP4 from those fields.' },
       { step: 'Approve or discard', detail: 'Approved copy is hashed. Discarded pieces never post. Both land in memory.' },
       { step: 'Posting queue', detail: 'Line them up. Set the Chicago timer. Turn on. Studio posts through n8n.' },
+      { step: 'AI planner', detail: 'In Automation: pick channels, days, hours, still/reel. AI proposes slots. Apply fills the queue. Still Off until you Turn on.' },
       { step: 'Install minds', detail: 'Installs the twelve marketing minds in n8n (tag supreme-roofing): floor, architect, engine, week, publisher, digest, CRM, reviewer, auditor, sight, director, meta. Does not turn the queue on.' },
     ],
+    planner: {
+      prefs: automationPlannerDoc(),
+      ocr: tesseractStatus(),
+      liveCounts: q.counts || {},
+      queueOn: !!q.on,
+    },
   };
 }
 
@@ -4277,6 +4668,17 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/api/leads' || pathname.startsWith('/api/leads/')) return await handleLeads(req, res, pathname, method);
       if (method === 'GET' && pathname === '/api/ecosystem') return sendJson(res, 200, await ecosystemSnapshot());
       if (method === 'GET' && pathname === '/api/memory') return sendJson(res, 200, { memory: listMemory(24), database: dbMap(), thinking: listThoughts(16) });
+      if (method === 'GET' && pathname === '/api/automation/planner') {
+        return sendJson(res, 200, await handleAutomationPlanner('GET'));
+      }
+      if (method === 'POST' && pathname === '/api/automation/planner') {
+        try {
+          return sendJson(res, 200, await handleAutomationPlanner('POST', await readJsonBody(req)));
+        } catch (e) {
+          if (e instanceof HttpError) return sendJson(res, e.status || 400, { error: e.message });
+          throw e;
+        }
+      }
       if (method === 'POST' && pathname === '/api/week/plan') {
         const body = await readJsonBody(req);
         if (body.fallback || !Array.isArray(body.slots)) return sendJson(res, 200, prepareWeekFromReady());
