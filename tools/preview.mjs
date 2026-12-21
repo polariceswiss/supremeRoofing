@@ -55,10 +55,13 @@ const EDGE_BIN = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
 ].find((p) => existsSync(p)) || '';
 
-const LOGO_PATH = join(site, 'brand', 'sr-logo-official-800.jpg');
-const LOGO_DATA_URI = existsSync(LOGO_PATH)
-  ? 'data:image/jpeg;base64,' + readFileSync(LOGO_PATH).toString('base64')
-  : '';
+const LOGO_MARK_PATH = join(site, 'brand', 'sr-mark.svg');
+const LOGO_JPG_PATH = join(site, 'brand', 'sr-logo-official-800.jpg');
+const LOGO_DATA_URI = existsSync(LOGO_MARK_PATH)
+  ? 'data:image/svg+xml;base64,' + Buffer.from(readFileSync(LOGO_MARK_PATH, 'utf8')).toString('base64')
+  : (existsSync(LOGO_JPG_PATH)
+    ? 'data:image/jpeg;base64,' + readFileSync(LOGO_JPG_PATH).toString('base64')
+    : '');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -713,31 +716,39 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri, vari
     z-index: 2;
   }
   .top-row {
-    position: absolute; z-index: 4; left: ${padX}px; right: ${padX}px; top: ${padY}px;
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    position: absolute; z-index: 4; left: ${padX}px; right: ${padX}px; top: ${padY - 4}px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
   }
   .brand-lockup {
-    display: inline-flex; align-items: center; gap: 12px;
+    display: inline-flex; align-items: center; gap: 16px;
+    max-width: 72%;
+  }
+  .logo-plate {
+    flex: 0 0 auto;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.42);
   }
   .logo-plate img {
-    height: 46px; width: auto; display: block;
-    filter: drop-shadow(0 6px 18px rgba(0,0,0,0.45));
+    height: ${isTall ? 108 : 100}px; width: auto; display: block;
   }
   .brand-txt strong {
     display: block; color: #ffffff; font-family: Syne, sans-serif;
-    font-size: 17px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
-    text-shadow: 0 2px 14px rgba(0,0,0,0.55);
+    font-size: ${isTall ? 34 : 32}px; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase;
+    text-shadow: 0 4px 22px rgba(0,0,0,0.65);
+    line-height: 1.02;
   }
   .brand-txt span {
-    display: block; color: rgba(241,245,249,0.82); font-size: 11px; font-weight: 600;
-    letter-spacing: 0.08em; text-transform: uppercase; margin-top: 3px;
-    text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    display: block; color: rgba(241,245,249,0.92); font-size: 14px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase; margin-top: 8px;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.55);
   }
   .lic-line {
-    color: rgba(248,250,252,0.88); font-size: 11px; font-weight: 600;
-    letter-spacing: 0.06em; text-transform: uppercase;
-    text-shadow: 0 2px 10px rgba(0,0,0,0.55);
-    padding-top: 8px;
+    color: rgba(248,250,252,0.9); font-size: 12px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.55);
+    padding-top: 14px; white-space: nowrap;
   }
   .bottom-stack {
     position: absolute; z-index: 4; left: ${padX}px; right: ${padX}px; bottom: ${padY}px;
