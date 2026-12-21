@@ -602,11 +602,25 @@ function deleteAssetDoc(id) {
 // ───────── Photoreal AI Roof Photography + Headless Chromium Agency Ad Compositor (.png)
 const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+function boostPhotorealPrompt(promptText) {
+  const core = String(promptText || '').trim();
+  const quality = [
+    'ultra-detailed photorealistic commercial roofing photograph',
+    'shot on full-frame 85mm f/1.8, tack-sharp focus on the drain grate and membrane grain',
+    'visible micro-texture on TPO, fine grit, wet leaf edges, subtle cold vapor in breath air',
+    'tiny water beads on metal coping, natural frost bloom near the drain ring',
+    '8K clarity, high dynamic range without plastic HDR, cinematic but documentary',
+    'no text, no watermark, no logos, no painted lettering, no illustration, no CGI look',
+  ].join(', ');
+  if (/8[kK]|tack-sharp|water beads|photorealistic commercial roofing photograph/i.test(core)) {
+    return core.slice(0, 11000);
+  }
+  return `${core} ${quality}`.replace(/\s+/g, ' ').trim().slice(0, 11000);
+}
+
 async function fetchCleanPhotorealRoofBuffer(promptText, W = 1080, H = 1350, seedOffset = 0) {
-  const core = String(promptText || 'Modern commercial industrial flat TPO roof in suburban Chicago Illinois, crisp welded membrane seams, clean metal parapet flashing and roof drain in sharp foreground focus').slice(0, 1600);
-  const extras = /no text|no watermark|photoreal/i.test(core)
-    ? ''
-    : ', photorealistic architectural photograph, no text, no watermark, no logos, no people';
+  const core = boostPhotorealPrompt(promptText || 'Modern commercial industrial flat TPO roof in suburban Chicago Illinois, crisp welded membrane seams, clean metal parapet flashing and roof drain in sharp foreground focus');
+  const extras = /no text|no watermark/i.test(core) ? '' : ', no text, no watermark, no logos';
   const cleanPrompt = (core + extras).slice(0, 1800);
 
   const seed = Math.floor((Date.now() / 1000) % 90000) + seedOffset;
@@ -647,178 +661,159 @@ async function fetchCleanPhotorealRoofBuffer(promptText, W = 1080, H = 1350, see
 function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri, variant = 'hero' }) {
   const isTall = H > W * 1.4; // 9:16 Reel
   const isWide = W > H * 1.2; // 16:9 Wide
-  const pad = isWide ? 68 : 64;
-  const headText = String(headline || 'Know the condition of your commercial roof before winter freeze-thaw picks the date.').trim();
+  const padX = isWide ? 56 : 48;
+  const padY = isTall ? 44 : 42;
+  const headText = String(headline || 'Know the condition of your commercial roof before winter.').trim();
   const hSize = isWide
-    ? (headText.length > 65 ? 50 : 62)
+    ? (headText.length > 55 ? 44 : 54)
     : isTall
-      ? (headText.length > 65 ? 58 : 72)
-      : (headText.length > 65 ? 52 : 64);
+      ? (headText.length > 55 ? 48 : 58)
+      : (headText.length > 55 ? 42 : 52);
+  const cleanSub = String(subhead || '')
+    .replace(/industrial facility director\s*[·•\-]\s*/i, '')
+    .replace(/supreme roofing\s*[·•\-]\s*/i, '')
+    .trim();
+  const showSub = cleanSub && !/^palatine/i.test(cleanSub);
 
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: ${W}px; height: ${H}px; overflow: hidden;
-    background: #080a0f;
-    font-family: 'Plus Jakarta Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, Inter, sans-serif;
+    background: #0c1018;
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
   }
   .canvas {
     position: relative; width: ${W}px; height: ${H}px; overflow: hidden;
-    display: flex; flex-direction: column; justify-content: space-between;
-    padding: ${pad}px;
   }
   .bg-photo {
     position: absolute; inset: 0;
     width: 100%; height: 100%;
     object-fit: cover;
-    object-position: center 38%;
-    transform: scale(1.06);
-    filter: contrast(1.05) saturate(1.02);
+    object-position: center 42%;
+    filter: contrast(1.08) saturate(1.06) brightness(1.02);
   }
   .bg-fallback {
     position: absolute; inset: 0;
-    background:
-      radial-gradient(920px 560px at 82% 20%, rgba(196,38,22,0.34), transparent 65%),
-      linear-gradient(155deg, #101520 0%, #080b11 55%, #131823 100%);
+    background: linear-gradient(160deg, #1a2230 0%, #0c1018 55%, #161c28 100%);
   }
-  .scrim {
-    position: absolute; inset: 0;
-    background: ${variant === 'cta_slate'
-      ? 'linear-gradient(180deg, rgba(7,9,14,0.90) 0%, rgba(9,12,18,0.84) 50%, rgba(7,9,14,0.96) 100%)'
-      : 'linear-gradient(180deg, rgba(6,8,13,0.72) 0%, rgba(6,8,13,0.12) 38%, rgba(6,8,13,0.56) 65%, rgba(6,8,13,0.96) 100%)'};
+  .scrim-top {
+    position: absolute; left: 0; right: 0; top: 0; height: 22%;
+    background: linear-gradient(180deg, rgba(8,10,14,0.55) 0%, rgba(8,10,14,0.18) 55%, transparent 100%);
+    z-index: 2;
   }
-  .frame-hairline {
-    position: absolute; inset: 22px;
-    border: 1px solid rgba(255,255,255,0.11);
-    border-radius: 18px;
-    pointer-events: none; z-index: 3;
-  }
-  .top-accent {
-    position: absolute; top: 22px; left: ${pad}px; width: 92px; height: 2.5px;
-    background: #e04434; z-index: 4;
+  .scrim-bot {
+    position: absolute; left: 0; right: 0; bottom: 0; height: ${variant === 'cta_slate' ? '72%' : '48%'};
+    background: linear-gradient(180deg, transparent 0%, rgba(8,10,14,0.35) 28%, rgba(8,10,14,0.88) 78%, rgba(8,10,14,0.96) 100%);
+    z-index: 2;
   }
   .top-row {
-    position: relative; z-index: 4;
-    display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    position: absolute; z-index: 4; left: ${padX}px; right: ${padX}px; top: ${padY}px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
   }
   .brand-lockup {
-    display: inline-flex; align-items: center; gap: 16px;
-    background: rgba(9, 12, 18, 0.72);
-    backdrop-filter: blur(18px);
-    border: 1px solid rgba(255,255,255,0.15);
-    padding: 11px 22px 11px 12px;
-    border-radius: 14px;
-    box-shadow: 0 14px 36px rgba(0,0,0,0.42);
+    display: inline-flex; align-items: center; gap: 12px;
   }
-  .logo-plate {
-    background: #ffffff;
-    border-radius: 9px;
-    padding: 6px 10px;
-    display: flex; align-items: center; justify-content: center;
+  .logo-plate img {
+    height: 46px; width: auto; display: block;
+    filter: drop-shadow(0 6px 18px rgba(0,0,0,0.45));
   }
-  .logo-plate img { height: 34px; width: auto; display: block; }
   .brand-txt strong {
-    display: block; color: #f8fafc; font-size: 18px; font-weight: 800;
-    letter-spacing: 0.13em; text-transform: uppercase;
+    display: block; color: #ffffff; font-family: Syne, sans-serif;
+    font-size: 17px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.55);
   }
   .brand-txt span {
-    display: block; color: #94a3b8; font-size: 12px; font-weight: 600;
-    letter-spacing: 0.09em; text-transform: uppercase; margin-top: 3px;
+    display: block; color: rgba(241,245,249,0.82); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase; margin-top: 3px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.5);
   }
-  .lic-pill {
-    display: inline-flex; align-items: center; gap: 9px;
-    background: rgba(9, 12, 18, 0.68);
-    backdrop-filter: blur(14px);
-    border: 1px solid rgba(255,255,255,0.16);
-    color: #e2e8f0;
-    font-family: 'JetBrains Mono', Consolas, monospace;
-    font-size: 13px; font-weight: 600; letter-spacing: 0.07em;
-    padding: 10px 18px; border-radius: 999px; text-transform: uppercase;
+  .lic-line {
+    color: rgba(248,250,252,0.88); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.55);
+    padding-top: 8px;
   }
-  .lic-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; }
   .bottom-stack {
-    position: relative; z-index: 4;
-    display: flex; flex-direction: column; gap: 20px;
-    max-width: ${W - pad * 2}px;
+    position: absolute; z-index: 4; left: ${padX}px; right: ${padX}px; bottom: ${padY}px;
+    display: flex; flex-direction: column; gap: 14px;
   }
   .kicker {
-    display: inline-flex; align-items: center; gap: 12px; align-self: flex-start;
-    color: #f1f5f9;
-    font-family: 'JetBrains Mono', Consolas, monospace;
-    font-size: 14px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 10px; align-self: flex-start;
+    color: #fecaca; font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
   }
   .kicker::before {
-    content: ''; width: 32px; height: 2px; background: #e04434; display: inline-block;
+    content: ''; width: 22px; height: 2px; background: #8d1203; display: inline-block;
   }
   h1 {
     color: #ffffff;
+    font-family: Syne, 'Plus Jakarta Sans', sans-serif;
     font-size: ${hSize}px;
-    line-height: 1.06;
+    line-height: 1.05;
     font-weight: 800;
-    letter-spacing: -0.03em;
-    text-shadow: 0 8px 32px rgba(0,0,0,0.62);
+    letter-spacing: -0.035em;
+    max-width: 94%;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.35), 0 12px 36px rgba(0,0,0,0.45);
   }
   .subhead {
-    color: #cbd5e1;
-    font-size: ${isTall ? 24 : 21}px;
-    line-height: 1.45;
+    color: rgba(226,232,240,0.92);
+    font-size: ${isTall ? 20 : 18}px;
+    line-height: 1.4;
     font-weight: 500;
-    max-width: 90%;
+    max-width: 88%;
   }
   .cta-bar {
-    margin-top: 8px;
-    padding-top: 22px;
-    border-top: 1px solid rgba(255,255,255,0.16);
-    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    margin-top: 6px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   }
   .cta-pill {
-    display: inline-flex; align-items: center; gap: 12px;
-    background: #f8fafc; color: #0b0f17;
-    font-size: 19px; font-weight: 700; letter-spacing: -0.01em;
-    padding: 15px 26px; border-radius: 999px;
-    box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    display: inline-flex; align-items: center; gap: 10px;
+    background: #8d1203; color: #fff;
+    font-size: 16px; font-weight: 700; letter-spacing: -0.01em;
+    padding: 14px 22px; border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(141,18,3,0.45);
   }
-  .cta-pill b { color: #c82515; font-weight: 800; }
+  .cta-pill b { font-weight: 800; opacity: 0.95; }
   .contact {
-    text-align: right; color: #f1f5f9;
-    font-size: 19px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em;
+    text-align: right; color: #f8fafc;
+    font-size: 16px; font-weight: 700; line-height: 1.35;
   }
-  .contact small { display: block; color: #94a3b8; font-size: 14px; font-weight: 500; letter-spacing: 0.02em; margin-top: 2px; }
+  .contact small {
+    display: block; color: rgba(203,213,225,0.9); font-size: 12px; font-weight: 500; margin-top: 2px;
+  }
 </style>
 </head>
 <body>
   <div class="canvas">
     ${bgDataUri ? `<img class="bg-photo" src="${bgDataUri}" alt="">` : `<div class="bg-fallback"></div>`}
-    <div class="scrim"></div>
-    <div class="frame-hairline"></div>
-    <div class="top-accent"></div>
+    <div class="scrim-top"></div>
+    <div class="scrim-bot"></div>
 
     <div class="top-row">
       <div class="brand-lockup">
         ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
         <div class="brand-txt">
           <strong>Supreme Roofing</strong>
-          <span>Commercial &amp; Industrial · Palatine, IL</span>
+          <span>Palatine, Illinois</span>
         </div>
       </div>
-      <div class="lic-pill"><span class="lic-dot"></span>IL Lic. #104.018326</div>
+      <div class="lic-line">IL #104.018326</div>
     </div>
 
     <div class="bottom-stack">
-      <div class="kicker">${escHtml(kicker || 'COMMERCIAL ROOFING SYSTEMS')}</div>
+      <div class="kicker">${escHtml(kicker || 'COMMERCIAL ROOFING')}</div>
       <h1>${escHtml(headText)}</h1>
-      ${subhead ? `<p class="subhead">${escHtml(subhead)}</p>` : ''}
+      ${showSub ? `<p class="subhead">${escHtml(cleanSub)}</p>` : ''}
       <div class="cta-bar">
         <div class="cta-pill">${escHtml(cta || 'Free Roof Inspection & Photo Report')} <b>→</b></div>
         <div class="contact">
           (847) 787-7363
-          <small>supremeroofingus.com · Palatine, Illinois</small>
+          <small>supremeroofingus.com</small>
         </div>
       </div>
     </div>
@@ -953,10 +948,11 @@ async function attachMediaToAsset(assetId, fileRec, modelLabel, extraFields = {}
 }
 
 function dimsForRatio(ratio = '4:5') {
-  if (ratio === '9:16') return [1080, 1920];
-  if (ratio === '16:9') return [1920, 1080];
-  if (ratio === '1:1') return [1080, 1080];
-  return [1080, 1350];
+  // Output above 1080 so 2K fal plates keep membrane grain after Brand Studio.
+  if (ratio === '9:16') return [1440, 2560];
+  if (ratio === '16:9') return [2560, 1440];
+  if (ratio === '1:1') return [1440, 1440];
+  return [1440, 1800];
 }
 
 function falAspectOf(width = 1080, height = 1350) {
@@ -974,27 +970,38 @@ async function falGenerateImage(prompt, { width = 1080, height = 1350 } = {}) {
   const model = String(process.env.FAL_IMAGE_MODEL || 'fal-ai/flux/dev').trim().replace(/^\/+|\/+$/g, '');
   const headers = { Authorization: `Key ${key}`, 'Content-Type': 'application/json' };
   const nano = /nano-banana/i.test(model);
+  const boosted = boostPhotorealPrompt(prompt);
   const input = nano
     ? {
-      prompt: String(prompt || '').slice(0, 12000),
+      prompt: boosted.slice(0, 12000),
       num_images: 1,
       aspect_ratio: falAspectOf(width, height),
       output_format: 'png',
-      ...( /nano-banana-pro/i.test(model) ? { resolution: '1K' } : {}),
+      ...( /nano-banana-pro/i.test(model) ? { resolution: '2K' } : {}),
     }
     : {
-      prompt: String(prompt || '').slice(0, 2500),
+      prompt: boosted.slice(0, 2500),
       image_size: { width, height },
       num_images: 1,
       enable_safety_checker: true,
     };
-  const submit = await fetch(`https://queue.fal.run/${model}`, {
+  let submit = await fetch(`https://queue.fal.run/${model}`, {
     method: 'POST',
     headers,
     body: JSON.stringify(input),
     signal: AbortSignal.timeout(60000),
   });
-  const queued = await submit.json().catch(() => ({}));
+  let queued = await submit.json().catch(() => ({}));
+  if (!submit.ok && nano && input.resolution === '2K') {
+    input.resolution = '1K';
+    submit = await fetch(`https://queue.fal.run/${model}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(60000),
+    });
+    queued = await submit.json().catch(() => ({}));
+  }
   if (!submit.ok) throw new Error(queued.detail || queued.error || queued.message || `fal HTTP ${submit.status}`);
   const statusUrl = queued.status_url || (queued.request_id ? `https://queue.fal.run/${model.split('/').slice(0, 2).join('/')}/requests/${queued.request_id}/status` : '');
   const responseUrl = queued.response_url || (queued.request_id ? `https://queue.fal.run/${model.split('/').slice(0, 2).join('/')}/requests/${queued.request_id}` : '');

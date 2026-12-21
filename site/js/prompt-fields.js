@@ -60,15 +60,15 @@ export const PROMPT_KEYS = PROMPT_FIELDS.map((f) => f.key);
 export const PHOTO_KEYS = PROMPT_FIELDS.filter((f) => f.group === 'photo').map((f) => f.key);
 
 export const HOUSE_SPEC = {
-  environment: 'Suburban Chicago commercial building in Palatine, Illinois, open sky, no neighbouring signage',
-  roofing: 'Clean welded TPO membrane seams, parapet coping, rooftop drain and flashing curb in crisp focus',
-  composition: 'One clear focal point on the rule of thirds, generous negative space in the upper third',
-  camera: 'Medium-format look, 35mm equivalent, low angle along the roof plane',
-  lighting: 'Natural twilight with soft directional side light and gentle contrast',
-  color: 'Neutral greys and charcoal with a subtle brick-red accent',
-  texture: 'Photorealistic, real membrane texture, light natural weathering',
+  environment: 'Suburban Chicago commercial building in Palatine, Illinois, open winter sky, no neighbouring signage',
+  roofing: 'Clean welded TPO membrane seams, parapet coping, rooftop drain and flashing curb in tack-sharp focus with visible dirt ring and fine grit',
+  composition: 'One clear focal point on the rule of thirds, generous negative space in the upper third for type',
+  camera: 'Full-frame 85mm look, chest height along the roof plane, shallow depth of field on the drain detail',
+  lighting: 'Overcast Illinois daylight with soft directional side light, gentle contrast, no flat phone wash',
+  color: 'Cool documentary greys and charcoal, honest white membrane, subtle brick-red only in real materials',
+  texture: 'Ultra-detailed photorealism: membrane grain, water beads on metal, leaf edges, cold vapor, 8K clarity, no CGI, no plastic HDR',
   space: 'Upper third kept clean and uncluttered for the headline',
-  negatives: 'No generated lettering, signage, logos or watermarks\nNo people\nNo dramatized damage, flooding or disaster imagery\nNo distorted roof geometry',
+  negatives: 'No generated lettering, signage, logos or watermarks\nNo people\nNo dramatized damage, flooding or disaster imagery\nNo distorted roof geometry\nNo soft blurry phone look\nNo illustration or over-smoothed textures',
 };
 
 // Keeps only known keys, trims strings, clips to each field's limit. A null or empty value removes the override.
@@ -145,7 +145,7 @@ export function mediaPayloadOf(asset, kind, opts = {}) {
     ratio: opts.ratio || (asset.type === 'video' ? '9:16' : '4:5'),
     kicker: eff.kicker,
     headline,
-    subtitle: `${audienceLabel(asset.audience)} · Supreme Roofing · Palatine, IL`,
+    subtitle: 'Commercial & industrial roofs · Palatine, IL',
     cta,
     prompt,
     referenceFileId: opts.referenceFileId || '',
