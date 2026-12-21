@@ -77,6 +77,10 @@ function roleOf(hooks) {
   if (process.env.ORCHESTRATOR_WEBHOOK_URL && urls.includes(process.env.ORCHESTRATOR_WEBHOOK_URL.trim())) return 'orchestrator';
   if (process.env.WEEK_WEBHOOK_URL && urls.includes(process.env.WEEK_WEBHOOK_URL.trim())) return 'week';
   if (process.env.REVIEW_WEBHOOK_URL && urls.includes(process.env.REVIEW_WEBHOOK_URL.trim())) return 'review';
+  if (process.env.AUDITOR_WEBHOOK_URL && urls.includes(process.env.AUDITOR_WEBHOOK_URL.trim())) return 'auditor';
+  if (process.env.SIGHT_WEBHOOK_URL && urls.includes(process.env.SIGHT_WEBHOOK_URL.trim())) return 'sight';
+  if (process.env.DIRECTOR_WEBHOOK_URL && urls.includes(process.env.DIRECTOR_WEBHOOK_URL.trim())) return 'director';
+  if (process.env.META_WEBHOOK_URL && urls.includes(process.env.META_WEBHOOK_URL.trim())) return 'meta';
   return null;
 }
 

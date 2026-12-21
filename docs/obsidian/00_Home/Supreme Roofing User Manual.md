@@ -136,14 +136,18 @@ Then open **Automation** (title **Marketing minds**):
 
 | Card | Job |
 |------|-----|
-| Floor chief | One brief → one piece, stops at review |
-| Prompt architect | 14 fields + PNG/MP4 |
-| Function engine | Studio AI functions, with retry |
+| Floor chief | One brief → one piece, stops at Polar |
+| Prompt architect | 14 fields for a real Palatine roof |
+| Function engine | Cognitive DeepSeek functions |
 | Week desk | Monday 07:00 CT builds the week. Does not post |
 | Publisher | IG / TT / YT |
 | Morning brief | 08:00 CT daily brief |
 | Sales handoff | Note to the CRM |
 | Network reviewer | Craft score and issues. Does not invent views |
+| Quality auditor | Observer. Blocks deformed 14D and illegal claims |
+| Sight · OCR | Looks at the PNG/MP4: brightness, lettering, purpose |
+| Creative director | Hook, scripts, virality, what a facility director wants to see |
+| Meta observer | Learns from Approve/Discard. Does not post |
 
 Click a card: the n8n canvas is **that** mind. Right rail: how it talks, memory, DB file, MCP, last thoughts.
 

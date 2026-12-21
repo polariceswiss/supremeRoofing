@@ -24,7 +24,7 @@ Shipped locally (2026-12-20). Hub: [[Supreme Roofing Index]] · Module: [[Module
 | CRM spine + DNC fail-closed | [[PRD Supreme Roofing 01 - CRM Spine]] | ✅ |
 | Plan / Build / 14 fields | [[PRD Supreme Roofing 02 - Marketing Studio]] | ✅ |
 | Posting queue + Chicago timer | [[PRD Supreme Roofing 03 - Posting Queue]] | ✅ |
-| Eight n8n minds + Automate + Network reviewer | [[PRD Supreme Roofing 04 - Marketing Minds]] | ✅ |
+| Twelve n8n minds + quality gate + DeepSeek cognition | [[PRD Supreme Roofing 04 - Marketing Minds]] | ✅ |
 | Memory + book + MCP probe | [[PRD Supreme Roofing 05 - Data Memory MCP]] | ✅ |
 | Lead sessions (API + Playwright) | [[PRD Supreme Roofing 06 - Lead Sessions]] | ✅ |
 | Recut from reviewer | [[PRD Supreme Roofing 02 - Marketing Studio]] | ✅ |

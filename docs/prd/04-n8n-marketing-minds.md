@@ -2,25 +2,31 @@
 
 **Status:** shipped  
 **UI:** `#/automation` (title **Marketing minds**)  
-**API:** `/api/n8n/automate`, `/api/n8n/install`, `/api/n8n/wire`, `/api/ecosystem`  
-**Code:** `tools/n8n-templates.mjs`, `tools/n8n-bridge.mjs`
+**API:** `/api/n8n/automate`, `/api/n8n/install`, `/api/n8n/wire`, `/api/ecosystem`, `/api/n8n/audit`, `/api/n8n/sight`, `/api/n8n/director`, `/api/n8n/gate`, `/api/n8n/learn`, `/api/n8n/roster`  
+**Code:** `tools/n8n-templates.mjs`, `tools/n8n-bridge.mjs`, `tools/cognition.mjs`
 
 ## Problem
 
 n8n already had Supreme Roofing workflows, but the operator could not see a **team**, did not know which mind does what, and had no button to create and wire them.
 
-## Team (8)
+## Team (12)
+
+Every mind receives the same ecosystem brief (`tools/cognition.mjs`): Palatine IL #104.018326, Plan → Build → Approve → queue Off, what the other eleven do, what **this** mind does. Function engine and Prompt Architect call **DeepSeek**. Quality gate runs Auditor + Sight + Director after Build.
 
 | Mind | Does | Does not |
 |---|---|---|
-| Floor chief | Brief → interpret → dossier → produce → 14D → review | Publish |
-| Prompt architect | 14 fields, PNG/MP4, human gate | Skip approve |
-| Function engine | 13 AI functions + retry | Store the book |
-| Week desk | Monday 07:00 CT: builds the week | Post |
+| Floor chief | Brief → interpret → produce → 14D → quality gate → Polar | Publish |
+| Prompt architect | 14 fields for real TPO/EPDM/metal in Palatine | Skip approve; paint letters in the photo |
+| Function engine | Cognitive DeepSeek functions (interpret, draft, revise…) | Store the book |
+| Week desk | Monday 07:00 CT: week from approved pieces | Post |
 | Publisher | IG / TT / YT | LinkedIn/FB/TG |
-| Morning brief | 08:00 CT daily brief | Invent metrics |
+| Morning brief | 08:00 CT real calendar | Invent metrics |
 | Sales handoff | SDR note onto the spine | SMS |
-| Network reviewer | Craft score, issues, low-view flag | Invent view counts; recut is Polar’s button |
+| Network reviewer | Thumbs, first frames, real views | Invent view counts |
+| **Quality auditor** | Observer. Blocks deformed 14D, illegal claims, house-default dusk | Post |
+| **Sight · OCR** | Looks at PNG/MP4: brightness, lettering, purpose | Post |
+| **Creative director** | Hook, scripts, virality, what a facility director wants to see | Post |
+| **Meta observer** | Learning loop from Approve/Discard → `memory/*` principles | Post; turn the queue on |
 
 All carry tag `supreme-roofing`. The bridge rejects anything else.
 
@@ -50,7 +56,8 @@ Automation opens `/n8n-live/workflow/:id?embed=1` for the selected mind. Right r
 
 ## Acceptance
 
-- [x] Eight cards. Missing vs Live vs Off.
+- [x] Twelve cards. Missing vs Live vs Off.
+- [x] Auditor / Sight / Director / Meta. Quality gate on the piece. DeepSeek on cognitive functions.
 - [x] Week desk exists and is tagged.
 - [x] Automate does not publish.
 - [x] Isolation by tag.

@@ -5,7 +5,7 @@
 **Timezone:** America/Chicago  
 **App:** http://127.0.0.1:9920/  
 **n8n (tag `supreme-roofing` only):** http://127.0.0.1:5678/  
-**Index version:** 2026-12-20 (prompt refresh v=30)
+**Index version:** 2026-12-21 (12 minds v=31)
 
 The product UI is in **English**. These documents use the same screen names.
 
@@ -38,7 +38,7 @@ The product UI is in **English**. These documents use the same screen names.
 | `#/opportunities` | Opportunities | Pipeline New Lead → Won/Lost |
 | `#/marketing` | Marketing | Plan / Build / week / Recut from reviewer |
 | `#/marketing/queue` | Posting queue | Line + Chicago timer |
-| `#/automation` | Marketing minds | The 8 n8n minds |
+| `#/automation` | Marketing minds | The 12 n8n minds |
 | `#/sites` | Sites | Public form `/book` |
 | `#/reputation` | Reputation | Ask for a review (Google is not connected) |
 | `#/reporting` | Reporting | Real counts, n8n digest |

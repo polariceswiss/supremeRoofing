@@ -64,7 +64,7 @@ If n8n is down you can still Plan/Build locally; there will be no live publish a
 6. PNG still or MP4 reel. Provider (Photoreal… or reel engine).
 7. **Run plan** or **Build piece**.
 
-The 14 fields live on the right. Plan fills them through **n8n Prompt Architect**. Build uses them. They are not the approved caption. A banner under the photo says if Architect wrote the fields, or if n8n missed and the local engine filled them.
+The 14 fields live on the right. Plan fills them through **n8n Prompt Architect**. Build uses them. They are not the approved caption. A banner under the photo says if Architect wrote the fields, or if n8n missed and the local engine filled them. After Build, **Quality gate** (auditor, sight/OCR, creative director) scores the piece. Deformed work is blocked. Approve is still yours.
 
 If you do not like a field: **Keep** (lock it), **Refresh** (rewrite it), **Another** (a different take), **Undo**. **Refresh plan** rewrites unlocked fields. **New take** makes a new piece from the same brief with a different angle — the old one stays. Caption has Refresh / Another / Undo too.
 
@@ -85,6 +85,7 @@ Under the photo (stay visible if you Hide fields):
 | **Run Prompt Architect** | Re-runs the n8n 14-field team on this piece |
 | **Refresh plan** | Rewrites unlocked 14 fields + caption |
 | **New take** | New piece, same brief, different focal point |
+| **Quality gate** | Auditor · Sight · Director. High standard. Does not post. |
 | **Delete piece** | Confirm, then remove it from the book |
 
 Right dock, after Approve:
@@ -121,14 +122,18 @@ Then open **Automation** (title **Marketing minds**):
 
 | Card | Job |
 |---|---|
-| Floor chief | One brief → one piece, stops at review |
-| Prompt architect | 14 fields + PNG/MP4 |
-| Function engine | Studio AI functions, with retry |
+| Floor chief | One brief → one piece, stops at Polar |
+| Prompt architect | 14 fields for a real Palatine roof. Knows the other eleven. |
+| Function engine | Cognitive DeepSeek functions |
 | Week desk | Monday 07:00 CT builds the week. Does not post |
 | Publisher | IG / TT / YT |
 | Morning brief | 08:00 CT daily brief |
 | Sales handoff | Note to the CRM |
 | Network reviewer | Craft score and issues. Does not invent views |
+| Quality auditor | Observer. Blocks deformed 14D and illegal claims |
+| Sight · OCR | Looks at the PNG/MP4: brightness, lettering, purpose |
+| Creative director | Hook, scripts, virality, what a facility director wants to see |
+| Meta observer | Learns from Approve/Discard. Does not post |
 
 Click a card: the n8n canvas is **that** mind. On the right: how it talks, memory, DB file, MCP, last thoughts.
 

@@ -138,17 +138,22 @@ const children = [
   table(
     ['Card', 'Job'],
     [
-      ['Floor chief', 'One brief → one piece, stops at review'],
-      ['Prompt architect', '14 fields + PNG/MP4'],
-      ['Function engine', 'Studio AI functions, with retry'],
+      ['Floor chief', 'One brief → one piece, stops at Polar'],
+      ['Prompt architect', '14 fields for a real Palatine roof'],
+      ['Function engine', 'Cognitive DeepSeek functions'],
       ['Week desk', 'Monday 07:00 CT builds the week. Does not post'],
       ['Publisher', 'Instagram, TikTok, YouTube'],
       ['Morning brief', '08:00 CT daily brief'],
       ['Sales handoff', 'Note to the CRM'],
+      ['Network reviewer', 'Craft score. Does not invent views'],
+      ['Quality auditor', 'Blocks deformed 14D and illegal claims'],
+      ['Sight OCR', 'Looks at the PNG/MP4 for lettering and dark opens'],
+      ['Creative director', 'Hook, scripts, what a facility director wants to see'],
+      ['Meta observer', 'Learns from Approve/Discard. Does not post'],
     ],
     [3200, 6160],
   ),
-  p('Click a card: the n8n canvas is that mind. On the right: how it talks, memory, DB file, MCP, last thoughts. Run floor chief (bottom) fires the orchestrator.'),
+  p('Click a card: the n8n canvas is that mind. On the right: how it talks, memory, DB file, MCP, last thoughts. Run floor chief (bottom) fires the orchestrator. Run quality gate scores Auditor, Sight OCR, and Creative director on the open piece.'),
 
   h('8. Where everything lives', HeadingLevel.HEADING_1),
   table(

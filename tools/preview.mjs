@@ -23,6 +23,7 @@ import { TYPES } from '../site/js/types.js';
 import { PROMPT_FIELDS, PROMPT_KEYS, PHOTO_KEYS, HOUSE_SPEC, sanitizePromptPatch, mergePromptSpec, effectivePromptSpec, mediaPromptOf, mediaPayloadOf } from '../site/js/prompt-fields.js';
 import * as N8N from './n8n-bridge.mjs';
 import * as CRM from './crm.mjs';
+import { MINDS_ROSTER, ecosystemBrief, mindContext, auditFields, sightMedia, directorHeuristic, mergeGate, learnNote } from './cognition.mjs';
 import * as NET from './network-review.mjs';
 import * as LEADS from './leads.mjs';
 import * as REPORT from './photo-report.mjs';
@@ -87,7 +88,8 @@ const ENV_KEYS = [
   'RUNWAY_API_KEY',
   'SEEDANCE_API_KEY', 'SEEDANCE_API_URL',
   'ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID',
-  'PUBLISH_WEBHOOK_URL', 'CRM_WEBHOOK_URL', 'PROMPT_WEBHOOK_URL', 'ENGINE_WEBHOOK_URL', 'ORCHESTRATOR_WEBHOOK_URL', 'WEEK_WEBHOOK_URL', 'REVIEW_WEBHOOK_URL', 'ENGINE_VIA_N8N',
+  'PUBLISH_WEBHOOK_URL', 'CRM_WEBHOOK_URL', 'PROMPT_WEBHOOK_URL', 'ENGINE_WEBHOOK_URL', 'ORCHESTRATOR_WEBHOOK_URL', 'WEEK_WEBHOOK_URL', 'REVIEW_WEBHOOK_URL',
+  'AUDITOR_WEBHOOK_URL', 'SIGHT_WEBHOOK_URL', 'DIRECTOR_WEBHOOK_URL', 'META_WEBHOOK_URL', 'ENGINE_VIA_N8N',
   'META_ACCESS_TOKEN', 'IG_USER_ID',
   'TIKTOK_ACCESS_TOKEN',
   'YOUTUBE_API_KEY',
@@ -1790,20 +1792,34 @@ if (!isMock) {
 }
 
 // ───────── n8n Automations (Supreme Roofing tag only)
-const ROLE_ENV = { publish: 'PUBLISH_WEBHOOK_URL', crm: 'CRM_WEBHOOK_URL', prompts: 'PROMPT_WEBHOOK_URL', engine: 'ENGINE_WEBHOOK_URL', orchestrator: 'ORCHESTRATOR_WEBHOOK_URL', week: 'WEEK_WEBHOOK_URL', review: 'REVIEW_WEBHOOK_URL' };
+const ROLE_ENV = {
+  publish: 'PUBLISH_WEBHOOK_URL', crm: 'CRM_WEBHOOK_URL', prompts: 'PROMPT_WEBHOOK_URL', engine: 'ENGINE_WEBHOOK_URL',
+  orchestrator: 'ORCHESTRATOR_WEBHOOK_URL', week: 'WEEK_WEBHOOK_URL', review: 'REVIEW_WEBHOOK_URL',
+  auditor: 'AUDITOR_WEBHOOK_URL', sight: 'SIGHT_WEBHOOK_URL', director: 'DIRECTOR_WEBHOOK_URL', meta: 'META_WEBHOOK_URL',
+};
 const ROLES = Object.keys(ROLE_ENV);
-const ROLE_HOOK = { prompts: /factory|prompt/i, engine: /engine/i, orchestrator: /orchestr/i, week: /week/i, review: /network|review/i };
+const ROLE_HOOK = {
+  prompts: /factory|prompt/i, engine: /engine/i, orchestrator: /orchestr/i, week: /week/i, review: /network|review/i,
+  auditor: /auditor/i, sight: /sight|ocr/i, director: /director/i, meta: /\/meta|learning loop/i,
+};
 
-const MARKETING_MINDS = [
-  { key: 'orchestrator', title: 'Floor chief', match: /orquest|orchestr/i, does: 'Takes one brief and runs interpret → dossier → produce → 14D → human review.', talks: 'Studio engine, then the Prompt Architect.', thinks: 'One request in. A piece out. Stops for Polar.' },
-  { key: 'prompts', title: 'Prompt architect', match: /prompt architect|media factory|factory/i, does: 'Writes the 14 photo, layout and voice fields. Renders PNG or MP4.', talks: 'Studio /api/assets/:id/prompt and /render.', thinks: 'Direction first. Art only after the fields are clean.' },
-  { key: 'engine', title: 'Function engine', match: /motor|funciones ia|function engine/i, does: 'Runs the 13 studio AI functions through DeepSeek, with a retry gate.', talks: 'Studio /api/engine/run.', thinks: 'Same prompts the studio uses, just inside n8n so you can read them.' },
-  { key: 'week', title: 'Week desk', match: /week desk|marketing minds/i, does: 'Monday 07:00 CT. Reads memory, the database and the queue. Lays out the week. Never posts.', talks: 'Studio /api/ecosystem and /api/week/plan.', thinks: 'Scripts for the week, from approved pieces only.' },
-  { key: 'publish', title: 'Publisher', match: /publish router/i, does: 'Posts an approved piece to Instagram, TikTok or YouTube only.', talks: 'Studio /api/launch/publish.', thinks: 'No license, no post. LinkedIn / Facebook / Telegram are retired.' },
-  { key: 'digest', title: 'Morning brief', match: /digest/i, does: '08:00 CT. Reads the real calendar and writes the day in plain English.', talks: 'Studio /api/n8n/digest.', thinks: 'What is due, what is waiting, what failed.' },
-  { key: 'crm', title: 'Sales handoff', match: /crm handoff/i, does: 'Turns an approved piece into a setter note on the CRM spine.', talks: 'Studio /api/launch/crm.', thinks: 'Commercial roofing only. DNC still wins.' },
-  { key: 'review', title: 'Network reviewer', match: /network reviewer|network review/i, does: 'Reads IG/TT/YT impact when a connector answers. Scores thumbs, first frames, dark opens, and watch-risk from the files here. Never posts.', talks: 'Studio /api/network/review plus insights connectors.', thinks: 'Views and sentiment only from real data. Craft from FFmpeg. Polar still recuts.' },
-];
+const MARKETING_MINDS = MINDS_ROSTER.map((m) => {
+  const extra = {
+    orchestrator: { match: /orquestador maestro|floor chief/i, talks: 'Engine, Prompt Architect, then Auditor / Sight / Director.', thinks: 'One request in. A piece out. Stops for Polar.' },
+    prompts: { match: /prompt architect|media factory|factory/i, talks: 'Studio /api/assets/:id/prompt and /render.', thinks: 'I work on commercial TPO/EPDM/metal in Palatine. Direction first.' },
+    engine: { match: /motor|funciones ia|function engine/i, talks: 'Studio /api/engine/run and DeepSeek.', thinks: 'Cognitive functions. Same prompts, inside n8n so you can read them.' },
+    week: { match: /week desk/i, talks: 'Studio /api/ecosystem and /api/week/plan.', thinks: 'Scripts for the week, from approved pieces only.' },
+    publish: { match: /publish router/i, talks: 'Studio /api/launch/publish.', thinks: 'No license, no post.' },
+    digest: { match: /digest|daily launch/i, talks: 'Studio /api/n8n/digest.', thinks: 'What is due, what is waiting, what failed.' },
+    crm: { match: /crm handoff/i, talks: 'Studio /api/launch/crm.', thinks: 'DNC still wins.' },
+    review: { match: /network reviewer/i, talks: 'Studio /api/network/review.', thinks: 'Real views only. Polar recuts.' },
+    auditor: { match: /quality auditor/i, talks: 'Studio /api/n8n/audit.', thinks: 'Nothing deformed ships.' },
+    sight: { match: /sight · ocr|sight/i, talks: 'Studio /api/n8n/sight.', thinks: 'If I can read letters in the photo, Polar cannot publish it.' },
+    director: { match: /creative director/i, talks: 'Studio /api/n8n/director.', thinks: 'Would a facility director stop scrolling?' },
+    meta: { match: /meta observer|learning loop/i, talks: 'Studio /api/n8n/learn and memory/*.', thinks: 'Approve and Discard are the training set. I write principles. I do not post.' },
+  }[m.key] || { match: new RegExp(m.key, 'i'), talks: 'Studio HTTP.', thinks: m.fn };
+  return { key: m.key, title: m.title, does: m.fn, talks: extra.talks, thinks: extra.thinks, match: extra.match };
+});
 
 async function wireRole(role, workflowId) {
   const key = ROLE_ENV[role] || '';
@@ -1854,6 +1870,9 @@ function n8nContext(urlObj) {
     recentAssets: listAssetsBrief('', 12),
     memory: listMemory(8),
     database: dbMap(),
+    ecosystem: ecosystemBrief(),
+    minds: MINDS_ROSTER,
+    youAre: mindContext(urlObj.searchParams.get('mind') || 'prompts'),
   };
 }
 
@@ -2076,7 +2095,7 @@ async function ecosystemSnapshot() {
       { step: 'Build', detail: 'Composes PNG or MP4 from those fields.' },
       { step: 'Approve or discard', detail: 'Approved copy is hashed. Discarded pieces never post. Both land in memory.' },
       { step: 'Posting queue', detail: 'Line them up. Set the Chicago timer. Turn on. Studio posts through n8n.' },
-      { step: 'Install minds', detail: 'Installs the eight marketing minds in n8n (tag supreme-roofing), including the network reviewer, and lays out the week. Does not turn the queue on.' },
+      { step: 'Install minds', detail: 'Installs the twelve marketing minds in n8n (tag supreme-roofing): floor, architect, engine, week, publisher, digest, CRM, reviewer, auditor, sight, director, meta. Does not turn the queue on.' },
     ],
   };
 }
@@ -2132,6 +2151,11 @@ async function handleAssetApprove(req, res, id, preBody) {
       at,
       by: approval.by,
     };
+    const lesson = learnNote(decision, packAsset(id) || { ...doc, id });
+    if (lesson) {
+      const pId = 'MEM-P-' + Date.now().toString(36).toUpperCase();
+      dbState.docs['memory/' + pId] = { ...lesson, assetId: id, auto: true, at, by: 'meta-observer' };
+    }
   }
   const evId = `ev_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   dbState.docs['audit/n8n'] = { lastAt: at };
@@ -2315,6 +2339,46 @@ async function handleN8n(req, res, pathname, method, urlObj) {
   if (rest === '/ping') return ok({ ok: true, at: new Date().toISOString() });
   if (rest === '/digest') return ok(launchDigest());
   if (rest === '/context' && method === 'GET') return ok(n8nContext(urlObj));
+  if (rest === '/roster' && method === 'GET') return ok({ ok: true, minds: MINDS_ROSTER, ecosystem: ecosystemBrief() });
+  if (rest === '/audit' && method === 'POST') {
+    const id = String(body.assetId || '').trim();
+    if (!id || !dbState.docs[`assets/${id}`]) return sendJson(res, 404, { error: 'Asset not found' });
+    const gate = await runQualityGate(id, 'auditor');
+    return ok({ ok: !!gate.ok, mind: 'auditor', gate, asset: packAsset(id) });
+  }
+  if (rest === '/sight' && method === 'POST') {
+    const id = String(body.assetId || '').trim();
+    if (!id || !dbState.docs[`assets/${id}`]) return sendJson(res, 404, { error: 'Asset not found' });
+    const gate = await runQualityGate(id, 'sight');
+    return ok({ ok: !!gate.ok, mind: 'sight', gate, asset: packAsset(id) });
+  }
+  if (rest === '/director' && method === 'POST') {
+    const id = String(body.assetId || '').trim();
+    if (!id || !dbState.docs[`assets/${id}`]) return sendJson(res, 404, { error: 'Asset not found' });
+    const gate = await runQualityGate(id, 'director');
+    return ok({ ok: !!gate.ok, mind: 'director', gate, asset: packAsset(id) });
+  }
+  if (rest === '/gate' && method === 'POST') {
+    const id = String(body.assetId || '').trim();
+    if (!id || !dbState.docs[`assets/${id}`]) return sendJson(res, 404, { error: 'Asset not found' });
+    const gate = await runQualityGate(id, 'all');
+    return ok({ ok: !!gate.ok, mind: 'gate', gate, asset: packAsset(id) });
+  }
+  if (rest === '/learn' && method === 'POST') {
+    const note = String(body.text || body.note || '').trim();
+    if (!note) return sendJson(res, 400, { error: 'Nothing to learn' });
+    const memId = 'MEM-M-' + Date.now().toString(36).toUpperCase();
+    dbState.docs['memory/' + memId] = {
+      kind: 'principle',
+      text: note.slice(0, 800),
+      assetId: body.assetId || '',
+      auto: true,
+      at: new Date().toISOString(),
+      by: 'meta-observer',
+    };
+    saveDbNow();
+    return ok({ ok: true, mind: 'meta', memoryId: memId, memory: listMemory(8) });
+  }
   const forward = async (envKey, fallbackPath, timeoutMs) => {
     const base = String(process.env.N8N_API_URL || 'http://127.0.0.1:5678').trim().replace(/\/+$/, '');
     const url = String(process.env[envKey] || `${base}/webhook/${fallbackPath}`).trim();
@@ -2441,6 +2505,10 @@ function getConfigSummary() {
     { id: 'prompts', group: 'launch', name: 'n8n Prompt Architect', envKey: 'PROMPT_WEBHOOK_URL', connected: !!process.env.PROMPT_WEBHOOK_URL, masked: mask(process.env.PROMPT_WEBHOOK_URL), note: 'Fills the 14 photography fields on Plan.' },
     { id: 'engine', group: 'launch', name: 'n8n AI function engine', envKey: 'ENGINE_WEBHOOK_URL', connected: !!process.env.ENGINE_WEBHOOK_URL, masked: mask(process.env.ENGINE_WEBHOOK_URL), note: 'Routes interpret / produce through n8n when set.' },
     { id: 'week', group: 'launch', name: 'n8n Week Desk', envKey: 'WEEK_WEBHOOK_URL', connected: !!process.env.WEEK_WEBHOOK_URL, masked: mask(process.env.WEEK_WEBHOOK_URL), note: 'Monday 07:00 CT. Lays out the week. Never posts by itself.' },
+    { id: 'auditor', group: 'launch', name: 'n8n Quality auditor', envKey: 'AUDITOR_WEBHOOK_URL', connected: !!process.env.AUDITOR_WEBHOOK_URL, masked: mask(process.env.AUDITOR_WEBHOOK_URL), note: 'Observer. Blocks deformed 14D. Never posts.' },
+    { id: 'sight', group: 'launch', name: 'n8n Sight · OCR', envKey: 'SIGHT_WEBHOOK_URL', connected: !!process.env.SIGHT_WEBHOOK_URL, masked: mask(process.env.SIGHT_WEBHOOK_URL), note: 'Looks at the PNG/MP4 for lettering and dark opens.' },
+    { id: 'director', group: 'launch', name: 'n8n Creative director', envKey: 'DIRECTOR_WEBHOOK_URL', connected: !!process.env.DIRECTOR_WEBHOOK_URL, masked: mask(process.env.DIRECTOR_WEBHOOK_URL), note: 'Hook, scripts, lead-desire. DeepSeek.' },
+    { id: 'meta', group: 'launch', name: 'n8n Meta observer', envKey: 'META_WEBHOOK_URL', connected: !!process.env.META_WEBHOOK_URL, masked: mask(process.env.META_WEBHOOK_URL), note: 'Learning loop from Approve/Discard. Does not post.' },
     { id: 'instagram', group: 'launch', name: 'Instagram user id', envKey: 'IG_USER_ID', connected: !!process.env.IG_USER_ID, masked: process.env.IG_USER_ID || '', note: 'Meta token stays in n8n. Optional IG_USER_ID here.' },
     { id: 'tiktok', group: 'launch', name: 'TikTok access token', envKey: 'TIKTOK_ACCESS_TOKEN', connected: !!process.env.TIKTOK_ACCESS_TOKEN, masked: mask(process.env.TIKTOK_ACCESS_TOKEN), note: 'Prefer the n8n TikTok credential. This local key is optional.' },
     { id: 'n8n', group: 'launch', name: 'n8n API (supreme-roofing only)', envKey: 'N8N_API_KEY', extraKey: 'N8N_API_URL', connected: !!process.env.N8N_API_KEY, masked: mask(process.env.N8N_API_KEY), extraMasked: process.env.N8N_API_URL || 'http://127.0.0.1:5678', note: 'List, edit, and run tagged workflows from Automation.' },
@@ -3000,6 +3068,7 @@ function packAsset(id) {
     recut: doc.recut || null,
     briefRequest: (doc.brief && doc.brief.request) || '',
     architect: doc.architect || null,
+    gate: doc.gate || null,
     parentId: doc.parentId || '',
     locks: Array.isArray(doc.promptLocks) ? doc.promptLocks : [],
     history: Object.fromEntries(Object.entries(doc.promptHistory || {}).map(([k, v]) => [k, Array.isArray(v) ? v.length : 0])),
@@ -3279,6 +3348,8 @@ async function runPromptArchitect(assetId, instruction, opts = {}) {
     prompt: `You are the 14-field Prompt Architect for Supreme Roofing LLC (Palatine IL, license #104.018326).
 Write photography direction for a commercial roofing advertisement. No insurance payouts, no waived deductibles, no free roof. Offer is "Free Commercial Roof Inspection & Photo Report". Never put lettering in the photograph.
 
+${mindContext('prompts')}
+
 INSTRUCTION FROM DIRECTOR
 ${instruction}
 
@@ -3457,6 +3528,7 @@ async function handleDeskRun(req, res, preBody) {
       asset: packAsset(id),
     });
   }
+  await runQualityGate(id, 'all').catch(() => {});
   return sendJson(res, 200, {
     ok: true, mode: 'build', blocked, produced, architect, render: out.json, asset: packAsset(id),
     error: blocked ? 'Copy is in review for claims. Art still composed.' : undefined,
@@ -3470,6 +3542,92 @@ async function callHandler(handler, body) {
   await handler(null, res, body);
   let json = {}; try { json = JSON.parse(raw || '{}'); } catch { json = { raw }; }
   return { status, json };
+}
+
+function mediaFileOf(doc) {
+  if (doc.videoUrl) {
+    const stored = getStoredFileBuffer(doc.videoUrl);
+    if (stored) return { path: stored.path, kind: 'video' };
+  }
+  const img = (doc.images || []).find((i) => i.kind === 'image' && i.status === 'final') || (doc.images || []).find((i) => i.kind === 'image');
+  if (img?.id) {
+    const stored = getStoredFileBuffer(img.id);
+    if (stored) return { path: stored.path, kind: 'image' };
+  }
+  return null;
+}
+
+async function askCognitionJson(prompt, fn, temperature = 0.25) {
+  const out = await callHandler(handleAiJson, { prompt, fn, temperature, source: 'cognition' });
+  return { ok: out.status < 400, data: out.json?.data || {}, provider: out.json?.provider || '', error: out.json?.error || '' };
+}
+
+async function runQualityGate(assetId, which = 'all') {
+  const doc = dbState.docs[`assets/${assetId}`];
+  if (!doc) return { ok: false, error: 'Asset not found' };
+  const packed = packAsset(assetId);
+  const audit = auditFields(packed);
+  let sight = doc.gate?.sight || { ok: true, issues: [], skipped: true };
+  if (which === 'all' || which === 'sight') {
+    const media = mediaFileOf(doc);
+    sight = await sightMedia({ filePath: media?.path, ffmpegBin: FFMPEG_BIN, kind: media?.kind || 'image' });
+  }
+  let director = directorHeuristic(packed);
+  if (which === 'all' || which === 'director') {
+    const judged = await askCognitionJson(
+      `${mindContext('director')}
+
+PIECE
+${JSON.stringify({ title: packed.title, brief: packed.briefRequest, headline: packed.headline || packed.promptSpec?.headline, cta: packed.cta || packed.promptSpec?.cta, caption: packed.captions, subject: packed.promptSpec?.subject, memorable: packed.memorable }, null, 2)}
+
+HEURISTIC
+${JSON.stringify(director)}
+
+Return ONLY JSON: {"ok":true,"score":0-100,"hook":"...","leadWant":"...","viral":"...","scriptNote":"...","issues":[{"code":"...","severity":"block|warn","label":"..."}]}`,
+      'director',
+      0.35,
+    );
+    if (judged.ok && judged.data && typeof judged.data === 'object') {
+      director = {
+        ...director,
+        ok: judged.data.ok !== false && director.ok,
+        score: Number(judged.data.score) || director.score,
+        hook: judged.data.hook || '',
+        leadWant: judged.data.leadWant || director.lead,
+        viral: judged.data.viral || director.viral,
+        scriptNote: judged.data.scriptNote || '',
+        issues: [...director.issues, ...(Array.isArray(judged.data.issues) ? judged.data.issues : [])],
+        via: judged.provider || 'engine',
+      };
+    }
+  }
+  if (which === 'all' || which === 'auditor') {
+    const judged = await askCognitionJson(
+      `${mindContext('auditor')}
+
+PIECE FIELDS
+${JSON.stringify({ title: packed.title, brief: packed.briefRequest, promptSpec: packed.promptSpec, caption: packed.captions }, null, 2)}
+
+HEURISTIC AUDIT
+${JSON.stringify(audit)}
+
+Return ONLY JSON: {"ok":true,"score":0-100,"issues":[{"code":"...","severity":"block|warn","label":"..."}],"summaryEs":"..."}`,
+      'auditor',
+      0.15,
+    );
+    if (judged.ok && judged.data && typeof judged.data === 'object') {
+      audit.via = judged.provider || 'engine';
+      audit.summaryEs = judged.data.summaryEs || '';
+      if (Array.isArray(judged.data.issues)) audit.issues = [...audit.issues, ...judged.data.issues];
+      if (judged.data.ok === false) audit.ok = false;
+      if (Number(judged.data.score)) audit.score = Number(judged.data.score);
+    }
+  }
+  const gate = mergeGate(audit, sight, director);
+  doc.gate = gate;
+  doc.updatedAt = new Date().toISOString();
+  saveDbNow();
+  return gate;
 }
 
 async function handleAssetRender(req, res, id) {
@@ -3493,10 +3651,11 @@ async function handleAssetRender(req, res, id) {
   const j = out.json || {};
   const local = `http://127.0.0.1:${port}`;
   const abs = (u) => (u ? (u.startsWith('http') ? u : local + u) : null);
+  const gate = await runQualityGate(id, 'all').catch((e) => ({ ok: false, error: e.message }));
   return sendJson(res, 200, {
     ok: true, kind, assetId: id, title: fresh.title, prompt: payload.prompt, headline: payload.headline,
     mediaUrl: abs((j.video || j.file || {}).url), imageUrl: abs((j.poster || (kind === 'png' ? j.file : null) || {}).url),
-    engine: j.engine || j.provider || '', studioUrl: `${local}/api/db`,
+    engine: j.engine || j.provider || '', studioUrl: `${local}/api/db`, gate,
   });
 }
 
@@ -3552,6 +3711,12 @@ function openCatalog(origin) {
       { method: 'POST', path: '/api/v1/publish', auth: true, body: { assetId: 'AST-…', channel: 'instagram|tiktok|youtube' } },
       { method: 'POST', path: '/api/v1/handoff', auth: true, body: { assetId: 'AST-…' } },
       { method: 'POST', path: '/api/v1/orchestrate', auth: true, body: { request: 'string', render: 'png|mp4|none' } },
+      { method: 'GET', path: '/api/n8n/roster', auth: true, desc: 'Twelve minds + shared ecosystem brief' },
+      { method: 'POST', path: '/api/n8n/audit', auth: true, body: { assetId: 'AST-…' }, desc: 'Quality auditor' },
+      { method: 'POST', path: '/api/n8n/sight', auth: true, body: { assetId: 'AST-…' }, desc: 'Sight · OCR on the PNG/MP4' },
+      { method: 'POST', path: '/api/n8n/director', auth: true, body: { assetId: 'AST-…' }, desc: 'Creative director (hook, scripts, lead-desire)' },
+      { method: 'POST', path: '/api/n8n/gate', auth: true, body: { assetId: 'AST-…' }, desc: 'Auditor + Sight + Director' },
+      { method: 'POST', path: '/api/n8n/learn', auth: true, body: { text: 'string', assetId: 'AST-…' }, desc: 'Meta observer principle' },
       { method: 'GET', path: '/api/v1/contacts', auth: true },
       { method: 'POST', path: '/api/v1/contacts', auth: true, body: { firstName: 'string', lastName: 'string', phone: 'string', email: 'string', address: 'string', city: 'string' } },
       { method: 'POST', path: '/api/v1/inspections', auth: true, body: { name: 'string', phone: 'string', email: 'string', address: 'string', city: 'string', access: 'string' } },

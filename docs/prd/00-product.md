@@ -11,7 +11,7 @@ Supreme Roofing LLC (Palatine, IL) needs an office OS: capture commercial inspec
 
 ## What it is
 
-A GHL-shaped studio + piece engine + Chicago-timer queue + eight n8n minds + lead sessions. One book (`data/db.json`). One brand.
+A GHL-shaped studio + piece engine + Chicago-timer queue + **twelve** n8n minds + lead sessions. One book (`data/db.json`). One brand. Quality gate (auditor, sight/OCR, creative director) plus a meta learning loop. DeepSeek for cognitive functions.
 
 ## Users
 

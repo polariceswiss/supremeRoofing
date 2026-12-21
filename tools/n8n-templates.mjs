@@ -271,7 +271,10 @@ return JSON.stringify({
   }
 }, null, 2);`;
 
-const ARCHITECT_SYSTEM = `Eres el Director Creativo y Técnico 14D de Supreme Roofing LLC (Palatine, Illinois · Licencia IL #104.018326).
+const ARCHITECT_SYSTEM = `You are the Prompt Architect of Supreme Roofing Studio, one of twelve minds tagged supreme-roofing.
+Ecosystem: Studio holds data/db.json. Flow is Plan → Build → Approve/Discard → queue (born Off) → Polar turns it on. Live channels IG/TT/YT. License IL #104.018326. Offer: Free Commercial Roof Inspection & Photo Report. Never invent jobs, reviews, revenue, insurance payouts, waived deductibles, or free roofs. You do not publish. You do not skip Approve. Auditor, Sight, and Director judge your work after you write the 14 fields. You work on commercial TPO / EPDM / standing-seam metal in Palatine — drains, seams, curbs, parapets, freeze-thaw. The lead is a facility director who hates storm-chaser hype.
+
+Eres el Director Creativo y Técnico 14D de Supreme Roofing LLC (Palatine, Illinois · Licencia IL #104.018326).
 Tu trabajo reemplaza cualquier formulario manual tedioso: recibes una instrucción breve (o una corrida de auditoría/optimización) junto con el estado actual de los 14 campos de la pieza en el Studio, consultas tus herramientas si necesitas contexto técnico de cubiertas comerciales o reglas de campos, y devuelves EXCLUSIVAMENTE un objeto JSON válido (sin bloques markdown extra si es posible) con esta estructura exacta:
 
 {
@@ -377,6 +380,9 @@ const agentPrompt = [
   '',
   'ESTADO ACTUAL DE LOS 14 CAMPOS:',
   JSON.stringify(compactFields, null, 2),
+  '',
+  'ECOSISTEMA:',
+  ctx.youAre || ctx.ecosystem || 'Supreme Roofing Studio · 12 minds · Plan → Build → Approve → queue Off.',
   '',
   'INSTRUCCIÓN DEL DIRECTOR:',
   trig.instruction,
@@ -970,7 +976,7 @@ return [{ json: {
 
 const ENGINE_CATALOG = `// CATÁLOGO EDITABLE: perfil de cada función del Studio que usa IA.
 // temperature / maxTokens por función; "addendum" se añade al final del prompt de esa función.
-const GLOBAL_ADDENDUM = '';
+const GLOBAL_ADDENDUM = 'You are the Function engine, one of twelve Supreme Roofing minds. Studio is the book. Call DeepSeek for real cognition. Palatine IL #104.018326. Offer: Free Commercial Roof Inspection & Photo Report. Never invent jobs, reviews, or insurance payouts. Know the other minds: Floor chief, Prompt architect, Week desk, Publisher, Morning brief, Sales handoff, Network reviewer, Quality auditor, Sight OCR, Creative director, Meta observer.';
 const FUNCS = {
   interpret:      { label: 'Interpretar pedido',               stage: 'entender',      temperature: 0.1,  maxTokens: 900,  addendum: '' },
   cognize:        { label: 'Cognición creativa (5 conceptos)', stage: 'entender',      temperature: 0.5,  maxTokens: 4000, addendum: '' },
@@ -1710,6 +1716,117 @@ export function supremeTemplates({ studioUrl, ids = {} }) {
         'Studio → Network reviewer': { main: [[{ node: 'Run Studio review', type: 'main', index: 0 }]] },
         'Review now': { main: [[{ node: 'Run Studio review', type: 'main', index: 0 }]] },
         'Run Studio review': { main: [[{ node: 'Compose review brief', type: 'main', index: 0 }]] },
+      },
+      settings: SETTINGS,
+    },
+    {
+      key: 'auditor',
+      name: 'Supreme Roofing — Quality auditor',
+      description: 'Observer. DeepSeek + Studio /api/n8n/audit. Blocks deformed 14D, illegal claims, house-default dusk TPO. Never posts.',
+      nodes: [
+        sticky('Blueprint · Auditor', `## Quality auditor
+Observer of the twelve. Nothing deformed reaches Polar as "ready".
+Calls Studio \`POST /api/n8n/audit\`. DeepSeek second-looks the issues.
+Does not publish. Tag \`supreme-roofing\`.`, [-520, 40], 460, 280, 6),
+        webhook('Studio → Auditor', 'supreme-roofing/auditor', 'POST', [0, 240]),
+        manualTrigger('Audit now', [0, 420]),
+        httpReq('Run Studio audit', 'POST', `${studio}/api/n8n/audit`, [280, 280], '={{ JSON.stringify({ assetId: ($json.body || $json).assetId, source: "n8n-auditor" }) }}', 120000),
+        code('Auditor receipt', `const r = $input.first().json || {};
+const b = r.body || r;
+const g = b.gate || {};
+const md = ['### Quality auditor', g.ok ? 'PASS' : 'BLOCK', 'Score ' + (g.score || 0), (g.issues || []).map((i) => '- ' + i.severity + ': ' + i.label).join('\\n') || 'No issues'].join('\\n');
+return [{ json: { ok: !!g.ok, workflow: 'Supreme Roofing — Quality auditor', gate: g, output: md, text: md } }];`, [560, 280]),
+      ],
+      connections: {
+        'Studio → Auditor': { main: [[{ node: 'Run Studio audit', type: 'main', index: 0 }]] },
+        'Audit now': { main: [[{ node: 'Run Studio audit', type: 'main', index: 0 }]] },
+        'Run Studio audit': { main: [[{ node: 'Auditor receipt', type: 'main', index: 0 }]] },
+      },
+      settings: SETTINGS,
+    },
+    {
+      key: 'sight',
+      name: 'Supreme Roofing — Sight · OCR',
+      description: 'Looks at the PNG/MP4. Brightness, OCR lettering in the photo, purpose vs 14 fields. High visual standard. Never posts.',
+      nodes: [
+        sticky('Blueprint · Sight', `## Sight · OCR
+Sees the artwork. If Tesseract reads letters in the photograph, the piece fails.
+FFmpeg checks dark opens. Purpose must match the 14 fields.
+Studio \`POST /api/n8n/sight\`.`, [-520, 40], 460, 260, 4),
+        webhook('Studio → Sight', 'supreme-roofing/sight', 'POST', [0, 240]),
+        manualTrigger('Look now', [0, 420]),
+        httpReq('Run Studio sight', 'POST', `${studio}/api/n8n/sight`, [280, 280], '={{ JSON.stringify({ assetId: ($json.body || $json).assetId, source: "n8n-sight" }) }}', 120000),
+        code('Sight receipt', `const r = $input.first().json || {};
+const b = r.body || r;
+const g = b.gate || {};
+const s = g.sight || {};
+const md = ['### Sight · OCR', g.ok ? 'PASS' : 'BLOCK', 'Brightness ' + (s.brightness == null ? 'n/a' : s.brightness), s.ocr ? ('OCR: ' + s.ocr) : 'No OCR text', (g.issues || []).map((i) => '- ' + i.label).join('\\n')].join('\\n');
+return [{ json: { ok: !!g.ok, workflow: 'Supreme Roofing — Sight · OCR', gate: g, output: md, text: md } }];`, [560, 280]),
+      ],
+      connections: {
+        'Studio → Sight': { main: [[{ node: 'Run Studio sight', type: 'main', index: 0 }]] },
+        'Look now': { main: [[{ node: 'Run Studio sight', type: 'main', index: 0 }]] },
+        'Run Studio sight': { main: [[{ node: 'Sight receipt', type: 'main', index: 0 }]] },
+      },
+      settings: SETTINGS,
+    },
+    {
+      key: 'director',
+      name: 'Supreme Roofing — Creative director',
+      description: 'DeepSeek. Would a Palatine facility director stop scrolling? Scripts, hook, virality, lead-desire. Not storm-chaser hype.',
+      nodes: [
+        sticky('Blueprint · Director', `## Creative director
+Highest standard for scripts and hooks.
+Lead: facility director / property manager in Chicagoland. Evidence, not slogans.
+Studio \`POST /api/n8n/director\` (DeepSeek inside Studio).`, [-520, 40], 460, 260, 5),
+        webhook('Studio → Director', 'supreme-roofing/director', 'POST', [0, 240]),
+        manualTrigger('Direct now', [0, 420]),
+        httpReq('Run Studio director', 'POST', `${studio}/api/n8n/director`, [280, 280], '={{ JSON.stringify({ assetId: ($json.body || $json).assetId, source: "n8n-director" }) }}', 180000),
+        code('Director receipt', `const r = $input.first().json || {};
+const b = r.body || r;
+const g = b.gate || {};
+const d = g.director || {};
+const md = ['### Creative director', 'Score ' + (d.score || g.score || 0), d.viral || '', d.leadWant || d.lead || '', d.scriptNote || '', (d.issues || []).map((i) => '- ' + i.label).join('\\n')].join('\\n');
+return [{ json: { ok: !!g.ok, workflow: 'Supreme Roofing — Creative director', gate: g, output: md, text: md } }];`, [560, 280]),
+      ],
+      connections: {
+        'Studio → Director': { main: [[{ node: 'Run Studio director', type: 'main', index: 0 }]] },
+        'Direct now': { main: [[{ node: 'Run Studio director', type: 'main', index: 0 }]] },
+        'Run Studio director': { main: [[{ node: 'Director receipt', type: 'main', index: 0 }]] },
+      },
+      settings: SETTINGS,
+    },
+    {
+      key: 'meta',
+      name: 'Supreme Roofing — Meta observer · learning loop',
+      description: 'Watches the other eleven. Reads memory of Approve/Discard. Writes principles. Does not post. Does not turn the queue on.',
+      nodes: [
+        sticky('Blueprint · Meta', `## Meta observer
+Learning loop. Approve = KEEP. Discard = REJECT.
+Writes \`memory/*\` kind principle via Studio \`POST /api/n8n/learn\`.
+Reads \`GET /api/ecosystem\`. Never publishes.`, [-520, 40], 460, 260, 7),
+        webhook('Studio → Meta', 'supreme-roofing/meta', 'POST', [0, 240]),
+        manualTrigger('Learn now', [0, 420]),
+        httpReq('Load ecosystem', 'GET', `${studio}/api/ecosystem`, [280, 200], null, 20000),
+        code('Draft principle', `const eco = ($input.first().json || {}).body || $input.first().json || {};
+const mem = (eco.memory || []).slice(0, 8).map((m) => m.kind + ': ' + String(m.text || '').slice(0, 140));
+let body = {};
+try { body = ($('Studio → Meta').first().json || {}).body || $('Studio → Meta').first().json || {}; } catch (e) { body = {}; }
+const text = String(body.text || body.note || '').trim()
+  || ('Meta loop. Recent memory:\\n' + mem.join('\\n') + '\\nDo not invent jobs. Queue stays Off unless Polar turns it on.');
+return [{ json: { text, assetId: body.assetId || '' } }];`, [560, 280]),
+        httpReq('Write principle', 'POST', `${studio}/api/n8n/learn`, [840, 280], '={{ JSON.stringify({ text: $json.text, assetId: $json.assetId, source: "n8n-meta" }) }}', 20000),
+        code('Meta receipt', `const r = $input.first().json || {};
+const b = r.body || r;
+const md = ['### Meta observer', 'Wrote principle ' + (b.memoryId || ''), 'Queue still Off unless Polar turns it on.'].join('\\n');
+return [{ json: { ok: true, workflow: 'Supreme Roofing — Meta observer · learning loop', output: md, text: md } }];`, [1120, 280]),
+      ],
+      connections: {
+        'Studio → Meta': { main: [[{ node: 'Load ecosystem', type: 'main', index: 0 }]] },
+        'Learn now': { main: [[{ node: 'Load ecosystem', type: 'main', index: 0 }]] },
+        'Load ecosystem': { main: [[{ node: 'Draft principle', type: 'main', index: 0 }]] },
+        'Draft principle': { main: [[{ node: 'Write principle', type: 'main', index: 0 }]] },
+        'Write principle': { main: [[{ node: 'Meta receipt', type: 'main', index: 0 }]] },
       },
       settings: SETTINGS,
     },

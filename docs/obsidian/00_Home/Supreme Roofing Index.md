@@ -41,7 +41,7 @@ Operator: Polar. UI language: **English**.
 | [[PRD Supreme Roofing 01 - CRM Spine]] | Contacts, DNC, inspections |
 | [[PRD Supreme Roofing 02 - Marketing Studio]] | Plan / Build / 14 fields |
 | [[PRD Supreme Roofing 03 - Posting Queue]] | Line, Chicago timer, posted |
-| [[PRD Supreme Roofing 04 - Marketing Minds]] | Eight n8n minds |
+| [[PRD Supreme Roofing 04 - Marketing Minds]] | Twelve n8n minds |
 | [[PRD Supreme Roofing 05 - Data Memory MCP]] | db.json, memory, MCP |
 | [[PRD Supreme Roofing 06 - Lead Sessions]] | Hunt + Playwright fill |
 | [[PRD Supreme Roofing 07 - Photo Report]] | Inspection photos → report |
@@ -94,7 +94,7 @@ Nothing publishes until Turn on. Automate does not arm the timer.
 
 | Term | Means | Does not mean |
 |------|-------|----------------|
-| **8 minds** | n8n workflows tagged `supreme-roofing` | Quimera 12 LLMs · Sports 12 mentes |
+| **12 minds** | n8n workflows tagged `supreme-roofing` (auditor, sight, director, meta + original 8) | Quimera 12 LLMs · Sports 12 mentes |
 | **Studio** | This GHL-shaped app on :9920 | [[Module - NOVA Studio]] (ComfyUI :8190) |
 | **Book** | `data/db.json` | n8n as database |
 | **MCP** | Optional n8n `/mcp-server/http` probe | Production cable (production = webhooks) |

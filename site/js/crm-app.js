@@ -292,10 +292,16 @@ function pieceMediaHtml(sel) {
 function architectBannerHtml(sel) {
   if (!sel) return '';
   const v = sel.architect?.via || '';
-  if (v === 'n8n') return '<p class="st-arch ok">14 fields from n8n Prompt Architect.</p>';
-  if (v === 'engine' || v === 'n8n-miss') return '<p class="st-arch warn">Prompt Architect in n8n did not answer. Fields came from the local engine. Run Prompt Architect again.</p>';
-  if (v === 'seed' || !v) return '<p class="st-arch warn">Prompt Architect has not written this piece yet.</p>';
-  return '';
+  const arch = v === 'n8n' ? '<p class="st-arch ok">14 fields from n8n Prompt Architect.</p>'
+    : (v === 'engine' || v === 'n8n-miss') ? '<p class="st-arch warn">Prompt Architect in n8n did not answer. Fields came from the local engine. Run Prompt Architect again.</p>'
+      : (v === 'seed' || !v) ? '<p class="st-arch warn">Prompt Architect has not written this piece yet.</p>' : '';
+  const g = sel.gate;
+  if (!g) return arch;
+  const n = (g.issues || []).filter((i) => i.severity === 'block').length;
+  const gate = g.ok
+    ? `<p class="st-arch ok">Quality gate ${g.score}/100 · auditor · sight · director.</p>`
+    : `<p class="st-arch warn">Quality gate blocked (${n} deformit${n === 1 ? 'y' : 'ies'}). ${(g.issues || []).filter((i) => i.severity === 'block').map((i) => i.label).slice(0, 3).join(' · ') || 'Run Quality gate'}.</p>`;
+  return arch + gate;
 }
 
 function pieceActionsHtml(sel, built) {
@@ -308,6 +314,7 @@ function pieceActionsHtml(sel, built) {
     <button type="button" class="btn" id="btnArchitect">Run Prompt Architect</button>
     <button type="button" class="btn" id="btnRefreshPlan">Refresh plan</button>
     <button type="button" class="btn" id="btnNewTake">New take</button>
+    <button type="button" class="btn" id="btnGate">Quality gate</button>
     <button type="button" class="btn danger" id="btnDel">${built ? 'Delete piece' : 'Delete plan'}</button>
   </div>`;
 }
@@ -1370,6 +1377,16 @@ async function viewMarketing() {
   };
   bindTake($('btnNewTake'));
   bindTake($('btnTakeDock'));
+  const gateBtn = $('btnGate');
+  if (gateBtn && sel) gateBtn.onclick = async () => {
+    gateBtn.disabled = true;
+    gateBtn.textContent = 'Auditing…';
+    try {
+      const out = await api('/api/n8n/gate', { method: 'POST', body: { assetId: sel.id } });
+      toast(out.gate?.ok ? `Quality gate ${out.gate.score}/100` : (out.gate?.issues?.[0]?.label || 'Gate blocked'));
+      viewMarketing();
+    } catch (err) { toast(err.message); gateBtn.disabled = false; gateBtn.textContent = 'Quality gate'; }
+  };
   const bindRefreshPlan = (el) => {
     if (!el || !sel) return;
     el.onclick = async () => {
@@ -1747,6 +1764,7 @@ async function viewAutomation() {
         <textarea id="orch" rows="1" placeholder="Brief for the floor chief — one reel, a week of drains, a TPO morning…"></textarea>
         <button class="btn primary" id="orchGo">Run floor chief</button>
         <button class="btn ghost" id="revGo">Run network reviewer</button>
+        <button class="btn ghost" id="gateGo">Run quality gate</button>
       </div>
     </div>`;
   $('main').querySelectorAll('[data-wf]').forEach((b) => b.onclick = () => { state.wfId = b.dataset.wf; viewAutomation(); });
@@ -1761,6 +1779,18 @@ async function viewAutomation() {
       toast(out.ok === false ? 'n8n returned an error' : 'Floor chief fired — it is on the spine');
       viewAutomation();
     } catch (e) { toast(e.message); $('orchGo').disabled = false; }
+  };
+  $('gateGo').onclick = async () => {
+    $('gateGo').disabled = true;
+    toast('Auditor · Sight · Director…');
+    try {
+      const pack = await api('/api/assets?limit=8');
+      const assetId = state.assetId || (pack.assets || [])[0]?.id;
+      if (!assetId) throw new Error('Open a piece in Marketing first');
+      const out = await api('/api/n8n/gate', { method: 'POST', body: { assetId } });
+      toast(out.gate?.ok ? `Quality gate ${out.gate.score}/100` : 'Gate blocked — see the piece');
+      if (assetId) location.hash = '#/marketing/' + encodeURIComponent(assetId);
+    } catch (e) { toast(e.message); $('gateGo').disabled = false; }
   };
   $('revGo').onclick = async () => {
     $('revGo').disabled = true;

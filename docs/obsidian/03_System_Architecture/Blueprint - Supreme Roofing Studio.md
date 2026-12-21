@@ -36,7 +36,7 @@ flowchart LR
     BLOB[("data/files blobs")]
   end
   subgraph n8nbox [n8n Docker :5678]
-    MINDS["8 minds\ntag supreme-roofing"]
+    MINDS["12 minds\ntag supreme-roofing"]
     MCP["/mcp-server/http"]
   end
   subgraph out [Outside]

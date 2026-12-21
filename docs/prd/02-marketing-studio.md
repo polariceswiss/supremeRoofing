@@ -48,6 +48,7 @@ Stay on screen even if you Hide fields. Not buried in the right dock.
 | **Discard** | Does not post; leaves the line; memory `rejected` |
 | **Save copy** | Persists caption, brief, and 14 fields (`PATCH /api/assets/:id`) |
 | **Run Prompt Architect** | n8n Prompt Architect writes the 14 fields. Local engine only if n8n does not answer. |
+| **Quality gate** | Auditor + Sight/OCR + Creative director. DeepSeek second look. Blocks deformed work. |
 | **Delete piece** | Confirm, then remove from the book |
 
 If copy changes afterward, it must be approved again.

@@ -19,7 +19,7 @@ coding_relevance: high
 
 # Module — Supreme Roofing Studio
 
-Location OS for **Supreme Roofing LLC** (commercial roofing, Palatine IL). GHL-shaped SPA + piece engine + Chicago posting queue + eight n8n minds + lead sessions.
+Location OS for **Supreme Roofing LLC** (commercial roofing, Palatine IL). GHL-shaped SPA + piece engine + Chicago posting queue + **twelve** n8n minds + lead sessions.
 
 Hub: [[Supreme Roofing Index]] · Blueprint: [[Blueprint - Supreme Roofing Studio]] · Manual: [[Supreme Roofing User Manual]]
 
@@ -43,7 +43,8 @@ Launch: `node tools/preview.mjs` from `studio`.
 | `tools/preview.mjs` | App + API + queue scheduler + ecosystem + Automate |
 | `tools/crm.mjs` | Commercial spine |
 | `tools/n8n-bridge.mjs` | REST + tag gate |
-| `tools/n8n-templates.mjs` | Eight mind templates |
+| `tools/n8n-templates.mjs` | Twelve mind templates |
+| `tools/cognition.mjs` | Ecosystem brief, auditor, sight/OCR, director, learning loop |
 | `tools/leads.mjs` | Lead hunt + Playwright/fetch fill |
 | `tools/network-review.mjs` | Network reviewer + recut helpers |
 | `tools/photo-report.mjs` | Inspection photo report (real photos, license overlay) |
@@ -55,20 +56,24 @@ Launch: `node tools/preview.mjs` from `studio`.
 | `data/db.json` | The book |
 | `studio/.env` | Keys — never commit, never paste in chat |
 
-## Eight minds (n8n)
+## Twelve minds (n8n)
 
-Install: Marketing / Queue / Automation → **Automate** → `POST /api/n8n/automate`.
+Install: Marketing / Queue / Automation → **Automate** → `POST /api/n8n/automate` (`replace: false` keeps the original eight).
 
 | Mind | Does | Does not |
 |------|------|----------|
-| Floor chief | Brief → piece → review | Publish |
-| Prompt architect | 14 fields, PNG/MP4, human gate | Skip approve |
-| Function engine | Studio AI functions + retry | Store the book |
+| Floor chief | Brief → piece → quality gate → Polar | Publish |
+| Prompt architect | 14 fields for Palatine TPO/EPDM/metal | Skip approve; paint letters |
+| Function engine | Cognitive DeepSeek functions | Store the book |
 | Week desk | Monday 07:00 CT week board | Post |
 | Publisher | IG / TT / YT | LinkedIn / FB / TG |
 | Morning brief | 08:00 CT digest | Invent metrics |
 | Sales handoff | SDR note onto CRM spine | SMS |
 | Network reviewer | Craft score, issues | Invent views |
+| Quality auditor | Blocks deformed 14D / illegal claims | Post |
+| Sight · OCR | Brightness, lettering, purpose | Post |
+| Creative director | Hook, scripts, lead-desire | Post |
+| Meta observer | Learning loop from Approve/Discard | Post; turn the queue on |
 
 Studio → n8n: REST `X-N8N-API-KEY` + production webhooks.  
 n8n → Studio: `STUDIO_PUBLIC_URL` (`http://host.docker.internal:9920` from Docker).
