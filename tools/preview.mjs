@@ -959,20 +959,39 @@ function dimsForRatio(ratio = '4:5') {
   return [1080, 1350];
 }
 
+function falAspectOf(width = 1080, height = 1350) {
+  const r = width / Math.max(1, height);
+  if (Math.abs(r - 9 / 16) < 0.08) return '9:16';
+  if (Math.abs(r - 4 / 5) < 0.08) return '4:5';
+  if (Math.abs(r - 1) < 0.08) return '1:1';
+  if (Math.abs(r - 16 / 9) < 0.08) return '16:9';
+  return '4:5';
+}
+
 async function falGenerateImage(prompt, { width = 1080, height = 1350 } = {}) {
   const key = String(process.env.FAL_KEY || '').trim();
   if (!key) throw new Error('FAL_KEY is not connected. Put it in Desktop\\falai.txt or Connectors.');
   const model = String(process.env.FAL_IMAGE_MODEL || 'fal-ai/flux/dev').trim().replace(/^\/+|\/+$/g, '');
   const headers = { Authorization: `Key ${key}`, 'Content-Type': 'application/json' };
-  const submit = await fetch(`https://queue.fal.run/${model}`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
+  const nano = /nano-banana/i.test(model);
+  const input = nano
+    ? {
+      prompt: String(prompt || '').slice(0, 12000),
+      num_images: 1,
+      aspect_ratio: falAspectOf(width, height),
+      output_format: 'png',
+      ...( /nano-banana-pro/i.test(model) ? { resolution: '1K' } : {}),
+    }
+    : {
       prompt: String(prompt || '').slice(0, 2500),
       image_size: { width, height },
       num_images: 1,
       enable_safety_checker: true,
-    }),
+    };
+  const submit = await fetch(`https://queue.fal.run/${model}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(input),
     signal: AbortSignal.timeout(60000),
   });
   const queued = await submit.json().catch(() => ({}));
