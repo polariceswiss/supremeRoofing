@@ -609,6 +609,8 @@ return [{
       engine: renderBody.engine || null,
     } : null,
     enginePrompt: savedBody.enginePrompt || '',
+    promptSpec: savedBody.promptSpec || {},
+    fields: g.patchFields || {},
     approveWebhook: {
       method: 'POST',
       path: '/webhook/supreme-roofing-approve',

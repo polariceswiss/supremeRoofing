@@ -2,7 +2,7 @@
 
 **Status:** shipped  
 **UI:** `#/marketing` · `#/marketing/:assetId`  
-**API:** `/api/desk/run`, `/api/assets/:id/prompt`, `/api/assets/:id/render`, `/api/assets/:id/approve`, `/api/assets/:id/recut`
+**API:** `/api/desk/run`, `/api/assets/:id/prompt`, `/api/assets/:id/render`, `/api/assets/:id/approve`, `PATCH /api/assets/:id`, `POST /api/assets/:id/architect`, `/api/assets/:id/recut`
 
 ## Problem
 
@@ -37,11 +37,22 @@ Instagram, TikTok, YouTube. Caption per channel in the dock.
 
 Jobsite reference: optional real photo.
 
-## Approval
+## Stage actions (under the photo)
 
-- **Approve** — hash of the content. Ready for the queue or publish now.
-- **Discard** — does not post; leaves the line; memory `rejected`.
-- If copy changes afterward, it must be approved again.
+Stay on screen even if you Hide fields. Not buried in the right dock.
+
+| Button | Effect |
+|---|---|
+| **View full size** | Lightbox of the still or reel (tap the phone too) |
+| **Approve** | Hash. Ready for the queue or publish now. Works after Build. |
+| **Discard** | Does not post; leaves the line; memory `rejected` |
+| **Save copy** | Persists caption, brief, and 14 fields (`PATCH /api/assets/:id`) |
+| **Run Prompt Architect** | n8n Prompt Architect writes the 14 fields. Local engine only if n8n does not answer. |
+| **Delete piece** | Confirm, then remove from the book |
+
+If copy changes afterward, it must be approved again.
+
+Plan on an existing piece calls Prompt Architect on **that** piece. It does not spawn a new one. Build composes from the 14 fields after Architect has written them. A banner says whether n8n wrote the fields or the local engine filled a miss.
 
 ## Recut from reviewer
 
@@ -68,5 +79,6 @@ New piece · Posting queue · Install minds.
 - [x] Plan does not render.
 - [x] Build uses 14D + the chosen provider.
 - [x] English UI.
-- [x] Approve / Discard / Add to posting queue visible in the dock when art exists.
+- [x] Approve / Discard / Save copy / Delete / View full size sit under the photo after Build.
+- [x] Plan goes through n8n Prompt Architect; local engine is a miss fallback, never a silent overwrite.
 - [x] Week and pills visible without opening n8n.

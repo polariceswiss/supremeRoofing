@@ -64,7 +64,7 @@ If n8n is down you can still Plan/Build locally; there will be no live publish a
 6. PNG still or MP4 reel. Provider (Photoreal… or reel engine).
 7. **Run plan** or **Build piece**.
 
-The 14 fields live on the right. Plan fills them. Build uses them. They are not the approved caption.
+The 14 fields live on the right. Plan fills them through **n8n Prompt Architect**. Build uses them. They are not the approved caption. A banner under the photo says if Architect wrote the fields, or if n8n missed and the local engine filled them.
 
 **This week** (top, empty composer) is the Mon–Sun posting board. The pills show what is connected (teal = on). **Install minds** puts the n8n team on this book; it does not turn the queue on.
 
@@ -72,18 +72,26 @@ The 14 fields live on the right. Plan fills them. Build uses them. They are not 
 
 ## 5. Approve, Discard, publish now
 
-With art on screen, right dock:
+Under the photo (stay visible if you Hide fields):
 
 | Button | Effect |
 |---|---|
-| **Approve** | Hash. Ready for the queue or publish |
+| **View full size** | Open the still or reel close up (or tap the phone) |
+| **Approve** | Hash. Ready for the queue or publish. Works after the piece is built. |
 | **Discard** | Does not post. Leaves the line. Memory Reject |
+| **Save copy** | Writes caption, brief, and 14 fields |
+| **Run Prompt Architect** | Re-runs the n8n 14-field team on this piece |
+| **Delete piece** | Confirm, then remove it from the book |
+
+Right dock, after Approve:
+
+| Button | Effect |
+|---|---|
 | **Add to posting queue** | Enters the line (requires Approve) |
 | **Publish instagram** (or TT/YT) | Fire **now** to Publish Router |
 | **To CRM** | Creates an opp on the spine |
-| **Delete piece** | Removes it from the book |
 
-If you change copy after Approve, approve again.
+If you change copy after Approve, approve again. Caption edits save when you leave the box or press Save copy.
 
 ---
 

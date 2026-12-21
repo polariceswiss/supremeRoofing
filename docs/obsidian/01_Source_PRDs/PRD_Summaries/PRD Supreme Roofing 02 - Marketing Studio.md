@@ -16,7 +16,7 @@ source: Desktop Supreme Roofing\studio\docs\prd\02-marketing-studio.md
 
 **Status:** shipped  
 **UI:** `#/marketing` · `#/marketing/:assetId`  
-**API:** `/api/desk/run`, `/api/assets/:id/prompt`, `/api/assets/:id/render`, `/api/assets/:id/approve`  
+**API:** `/api/desk/run`, `/api/assets/:id/prompt`, `/api/assets/:id/render`, `/api/assets/:id/approve`, `PATCH /api/assets/:id`, `POST /api/assets/:id/architect`  
 Hub: [[Supreme Roofing Index]]
 
 ## Problem
@@ -52,11 +52,20 @@ Instagram, TikTok, YouTube. Caption per channel in the dock.
 
 Jobsite reference: optional real photo.
 
-## Approval
+## Stage actions (under the photo)
 
-- **Approve** — hash of the content. Ready for the queue or publish now.
-- **Discard** — does not post; leaves the line; memory `rejected`.
-- If copy changes afterward, it must be approved again.
+Stay on screen if you Hide fields.
+
+| Button | Effect |
+|--------|--------|
+| **View full size** | Lightbox of the still or reel |
+| **Approve** | Hash. Ready for the queue or publish now. Works after Build. |
+| **Discard** | Does not post; leaves the line |
+| **Save copy** | Persists caption, brief, and 14 fields |
+| **Run Prompt Architect** | n8n writes the 14 fields. Local engine only if n8n misses. |
+| **Delete piece** | Confirm, then remove |
+
+If copy changes afterward, it must be approved again. Plan on an existing piece does not spawn a new one.
 
 ## Recut from reviewer
 
@@ -83,7 +92,8 @@ New piece · Posting queue · Install minds.
 - [x] Plan does not render.
 - [x] Build uses 14D + the chosen provider.
 - [x] English UI.
-- [x] Approve / Discard / Add to posting queue visible in the dock when art exists.
+- [x] Approve / Discard / Save copy / Delete / View full size sit under the photo after Build.
+- [x] Plan goes through n8n Prompt Architect; local engine is a miss fallback, never a silent overwrite.
 - [x] Week and pills visible without opening n8n.
 
 Next: [[PRD Supreme Roofing 03 - Posting Queue]]

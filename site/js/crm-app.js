@@ -72,7 +72,7 @@ const NAV = [
 
 const TITLES = Object.fromEntries(NAV.concat([['settings', 'Connectors'], ['connectors', 'Connectors'], ['contact', 'Contact']]));
 
-const state = { view: 'dashboard', id: '', smart: 'all', tab: 'activity', assetId: '', wfId: '', mktCh: 'instagram', mktKind: 'png', mktMode: 'plan', mktProvider: 'photoreal_ai', fresh: false, prodReq: '', refFileId: '', refUrl: '', refName: '' };
+const state = { view: 'dashboard', id: '', smart: 'all', tab: 'activity', assetId: '', wfId: '', mktCh: 'instagram', mktKind: 'png', mktMode: 'plan', mktProvider: 'photoreal_ai', fresh: false, prodReq: '', briefAssetId: '', refFileId: '', refUrl: '', refName: '' };
 
 function route() {
   const raw = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/');
@@ -99,6 +99,11 @@ function route() {
 }
 
 function goMkt(id) {
+  if (!id) {
+    state.prodReq = '';
+    state.briefAssetId = '';
+    state.fresh = true;
+  }
   const next = id ? '#/marketing/' + encodeURIComponent(id) : '#/marketing';
   if (location.hash === next) viewMarketing();
   else location.hash = next;
@@ -267,19 +272,70 @@ function pieceMediaHtml(sel) {
   const vid = sel.videoUrl || '';
   const img = sel.imageUrl || '';
   const empty = !vid && !img;
+  const media = vid
+    ? `<video src="${esc(vid)}" poster="${esc(img)}" controls playsinline preload="metadata"></video>`
+    : (img ? `<img src="${esc(img)}" alt="">` : `<div class="st-slate"><b>No art yet</b><small>Switch to Build to compose the PNG or MP4.</small></div>`);
+  const frame = (!empty && img && !vid)
+    ? `<button type="button" class="st-phone can-zoom" id="btnZoom" aria-label="View full size">${media}</button>`
+    : `<div class="st-phone">${media}</div>`;
   return `<div class="st-hero ${empty ? 'is-empty' : ''}">
-    <div class="st-phone" aria-label="${esc(sel.title || 'Piece')}">
-      ${vid
-        ? `<video src="${esc(vid)}" poster="${esc(img)}" controls playsinline preload="metadata"></video>`
-        : (img ? `<img src="${esc(img)}" alt="">` : `<div class="st-slate"><b>No art yet</b><small>Switch to Build to compose the PNG or MP4.</small></div>`)}
-    </div>
+    ${frame}
     <div class="st-hero-meta">
       <em>${esc(chLabel(sel.channel))} · ${esc(statusLabel(sel.status))}</em>
       <h3>${esc(sel.title || 'Untitled')}</h3>
       ${sel.memorable || sel.headline ? `<p>${esc(sel.memorable || sel.headline)}</p>` : ''}
-      <small>${vid ? 'Video · play to see how it opens' : (img ? 'Still · cover frame' : 'Plan only · no media on this piece')}</small>
+      <small>${vid ? 'Video · play to see how it opens' : (img ? 'Still · tap the photo to see it full size' : 'Plan only · no media on this piece')}</small>
     </div>
   </div>`;
+}
+
+function architectBannerHtml(sel) {
+  if (!sel) return '';
+  const v = sel.architect?.via || '';
+  if (v === 'n8n') return '<p class="st-arch ok">14 fields from n8n Prompt Architect.</p>';
+  if (v === 'engine' || v === 'n8n-miss') return '<p class="st-arch warn">Prompt Architect in n8n did not answer. Fields came from the local engine. Run Prompt Architect again.</p>';
+  if (v === 'seed' || !v) return '<p class="st-arch warn">Prompt Architect has not written this piece yet.</p>';
+  return '';
+}
+
+function pieceActionsHtml(sel, built) {
+  if (!sel) return '';
+  return `<div class="st-piece-bar">
+    ${built ? '<button type="button" class="btn" id="btnZoomBar">View full size</button>' : ''}
+    <button type="button" class="btn primary" id="btnAp">${sel.approved && !sel.discarded ? 'Approved' : 'Approve'}</button>
+    <button type="button" class="btn" id="btnDisc" ${sel.discarded ? 'disabled' : ''}>Discard</button>
+    <button type="button" class="btn" id="btnSaveCopy">Save copy</button>
+    <button type="button" class="btn" id="btnArchitect">Run Prompt Architect</button>
+    <button type="button" class="btn danger" id="btnDel">${built ? 'Delete piece' : 'Delete plan'}</button>
+  </div>`;
+}
+
+function openZoom(sel) {
+  if (!sel?.imageUrl && !sel?.videoUrl) return;
+  $('modal').hidden = false;
+  $('modal').innerHTML = `<div class="sheet st-zoom-sheet">
+    ${sel.videoUrl
+      ? `<video src="${esc(sel.videoUrl)}" poster="${esc(sel.imageUrl || '')}" controls autoplay playsinline></video>`
+      : `<img src="${esc(sel.imageUrl)}" alt="${esc(sel.title || '')}">`}
+    <button type="button" class="btn" id="zoomClose">Close</button>
+  </div>`;
+  $('modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
+  $('zoomClose').onclick = closeModal;
+}
+
+async function saveCopy(sel, quiet = false) {
+  if (!sel) return;
+  saveDraft();
+  if ($('pf_subject')) await api(`/api/assets/${sel.id}/prompt`, { method: 'PATCH', body: { fields: collectPromptFields() } });
+  await api(`/api/assets/${sel.id}`, {
+    method: 'PATCH',
+    body: {
+      caption: $('capBody')?.value || '',
+      channel: state.mktCh,
+      brief: $('prodReq')?.value || state.prodReq || '',
+    },
+  });
+  if (!quiet) toast('Copy saved');
 }
 
 function goQueue() {
@@ -1024,16 +1080,28 @@ function bindStudioRun(sel, kind) {
     const idle = go.textContent;
     go.textContent = mode === 'plan' ? 'Planning… filling 14 fields' : 'Building… composing art';
     try {
+      if (sel && mode === 'plan') {
+        if (request) {
+          await saveCopy(sel, true).catch(() => {});
+          const out = await api(`/api/assets/${sel.id}/architect`, { method: 'POST', body: { instruction: request } });
+          toast(out.architect?.via === 'n8n' ? 'Plan ready · Prompt Architect (n8n)' : (out.architect?.via === 'engine' ? 'Plan ready · local engine (Prompt Architect did not answer)' : 'Plan saved · Prompt Architect did not write fields'));
+        } else {
+          await api(`/api/assets/${sel.id}/prompt`, { method: 'PATCH', body: { fields: collectPromptFields() } });
+          toast('Plan saved');
+        }
+        viewMarketing();
+        return;
+      }
       if (sel && mode === 'build') {
+        if (request && sel.architect?.via !== 'n8n') {
+          await saveCopy(sel, true).catch(() => {});
+          const arch = await api(`/api/assets/${sel.id}/architect`, { method: 'POST', body: { instruction: request } });
+          if (arch.architect?.via === 'n8n') toast('Prompt Architect wrote the 14 fields');
+          else if (arch.architect?.via === 'engine') toast('n8n did not answer — local engine filled the fields');
+        }
         await constructAsset(sel, runKind);
         toast('Piece built');
         goMkt(sel.id);
-        return;
-      }
-      if (sel && mode === 'plan' && !request) {
-        await api(`/api/assets/${sel.id}/prompt`, { method: 'PATCH', body: { fields: collectPromptFields() } });
-        toast('Plan saved');
-        viewMarketing();
         return;
       }
       if (!request) {
@@ -1059,7 +1127,7 @@ function bindStudioRun(sel, kind) {
       });
       if (!out.ok || !out.asset?.id) throw new Error(out.error || 'Run failed');
       toast(mode === 'plan'
-        ? (out.architect?.via === 'n8n' ? 'Plan ready · 14 fields from n8n' : 'Plan ready · 14 fields from the engine')
+        ? (out.architect?.via === 'n8n' ? 'Plan ready · Prompt Architect (n8n)' : 'Plan ready · local engine (Prompt Architect did not answer)')
         : 'Piece built');
       goMkt(out.asset.id);
     } catch (e) {
@@ -1101,7 +1169,14 @@ async function viewMarketing() {
   if (!mediaApis.some((p) => p.id === state.mktProvider)) state.mktProvider = 'photoreal_ai';
   const byId = Object.fromEntries(items.map((a) => [a.id, a]));
   const rails = railState();
-  if (sel?.briefRequest && !state.prodReq) state.prodReq = sel.briefRequest;
+  if (sel) {
+    if (state.briefAssetId !== sel.id) {
+      state.prodReq = sel.briefRequest || '';
+      state.briefAssetId = sel.id;
+    } else if (!state.prodReq && sel.briefRequest) state.prodReq = sel.briefRequest;
+  } else {
+    state.briefAssetId = '';
+  }
   const chs = ['instagram', 'tiktok', 'youtube'].map((c) => `<button type="button" class="st-ch ${ch === c ? 'on' : ''}" data-ch="${c}">${c === 'instagram' ? 'Instagram' : c === 'tiktok' ? 'TikTok' : 'YouTube'}</button>`).join('');
   const kindSel = `<select id="prodKind"><option value="png" ${kind === 'png' ? 'selected' : ''}>PNG still</option><option value="mp4" ${kind === 'mp4' ? 'selected' : ''}>MP4 reel</option></select>`;
   const provSel = `<select id="prodProvider">${mediaApis.map((p) => `<option value="${esc(p.id)}" ${state.mktProvider === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
@@ -1134,10 +1209,13 @@ async function viewMarketing() {
       ${!sel ? `<p class="st-sub">${(eco.how || []).map((h) => `<b>${esc(h.step === 'Automate' ? 'Install minds' : h.step)}</b>`).join(' · ') || 'Plan · Build · Approve · Posting queue'}</p>
         <p class="st-note">Approve a piece, add it to the posting queue, then turn the queue on when you want live posts. Install minds only puts the n8n team on this book.</p>` : ''}
       ${recutBanner}
+      ${architectBannerHtml(sel)}
       <div class="st-kicker">${sel?.recut ? 'Recut' : planned ? 'Plan ready' : built ? 'Rebuild' : 'New piece'}</div>
       <h2>${sel ? (sel.recut ? 'Rebuild with reviewer notes' : built ? 'Rebuild this piece' : 'Finish the plan') : 'What do you want to make?'}</h2>
       ${sel && !built ? `<div class="st-summary">${esc(sel.memorable || sel.headline || `${filledN} of 14 fields written. Select Build to compose art.`)}</div>` : ''}
       ${controls}
+      ${sel ? `<label>Caption · ${esc(ch)}</label>
+      <textarea id="capBody" rows="5">${esc(cap)}</textarea>` : ''}
       ${recutReady && !sel?.recut ? `<button type="button" class="btn ghost st-recut-go" id="btnRecutHere">Rebuild with these notes</button>` : ''}
     </div>`;
   $('main').innerHTML = `
@@ -1160,6 +1238,7 @@ async function viewMarketing() {
       <section class="st-stage">
         ${stageBarHtml(sel ? sel.title : 'This week')}
         ${sel ? pieceMediaHtml(sel) : weekHtml(eco.week, '', byId)}
+        ${pieceActionsHtml(sel, built)}
         ${workHtml}
       </section>
       <aside class="st-dock">
@@ -1167,19 +1246,13 @@ async function viewMarketing() {
         ${promptFieldsHtml(dir, !sel)}
         ${enginePrompt ? `<details class="st-prompt"><summary>Prompt that makes the photo</summary><pre class="st-engine">${esc(enginePrompt)}</pre></details>` : ''}
         ${sel ? `
-          <label>Caption · ${esc(ch)}</label>
-          <textarea id="capBody" rows="5">${esc(cap)}</textarea>
           ${built ? `<div class="st-actions">
-            <button class="btn" id="btnAp" ${sel.approved ? 'disabled' : ''}>Approve</button>
-            <button class="btn" id="btnDisc" ${sel.discarded ? 'disabled' : ''}>Discard</button>
             <button class="btn" id="btnToQ" ${sel.approved && !sel.discarded && !sel.queued ? '' : 'disabled'}>Add to posting queue</button>
             <button class="btn primary" id="btnPub" ${sel.approved && !sel.discarded ? '' : 'disabled'}>Publish ${esc(ch)}</button>
             <button class="btn" id="btnCrm" ${sel.approved && !sel.discarded ? '' : 'disabled'}>To CRM</button>
-            <button class="btn danger" id="btnDel">Delete piece</button>
           </div>
-          <p class="st-note">${sel.discarded ? 'Discarded. It will not post.' : sel.queued ? 'In the posting queue. Open Posting queue to set the timer.' : sel.approved ? 'Approved. Add it to the posting queue, or publish now.' : 'Approve or discard before the queue will take it.'}</p>
-          <button class="btn ghost" id="btnCopyPub">Copy curl for this piece</button>` : `<div class="st-actions"><button class="btn danger" id="btnDel">Delete plan</button></div>
-          <p class="st-note">This plan has no art yet. Switch to Build and press Build piece.</p>`}
+          <p class="st-note">${sel.discarded ? 'Discarded. It will not post.' : sel.queued ? 'In the posting queue. Open Posting queue to set the timer.' : sel.approved ? 'Approved. Add it to the posting queue, or publish now.' : 'Approve, discard, save copy, or delete sit under the photo — they stay on screen if you hide these fields.'}</p>
+          <button class="btn ghost" id="btnCopyPub">Copy curl for this piece</button>` : `<p class="st-note">This plan has no art yet. Switch to Build and press Build piece. Approve and delete sit under the title.</p>`}
         ` : ''}
       </aside>
     </div>`;
@@ -1203,10 +1276,40 @@ async function viewMarketing() {
   const ba = $('btnAutomate');
   if (ba) ba.onclick = () => runAutomate(ba);
   bindStudioRun(sel, kind);
+  const capEl = $('capBody');
+  if (capEl && sel) capEl.addEventListener('change', () => saveCopy(sel, true).catch(() => {}));
+  const zoom = $('btnZoom');
+  if (zoom && sel) zoom.onclick = () => openZoom(sel);
+  const zoomBar = $('btnZoomBar');
+  if (zoomBar && sel) zoomBar.onclick = () => openZoom(sel);
+  const saveBtn = $('btnSaveCopy');
+  if (saveBtn && sel) saveBtn.onclick = async () => {
+    saveBtn.disabled = true;
+    try { await saveCopy(sel); viewMarketing(); }
+    catch (err) { toast(err.message); saveBtn.disabled = false; }
+  };
+  const archBtn = $('btnArchitect');
+  if (archBtn && sel) archBtn.onclick = async () => {
+    saveDraft();
+    const request = (state.prodReq || '').trim();
+    if (!request) { toast('Write the brief first'); $('prodReq')?.focus(); return; }
+    archBtn.disabled = true;
+    archBtn.textContent = 'Prompt Architect…';
+    try {
+      await saveCopy(sel, true).catch(() => {});
+      const out = await api(`/api/assets/${sel.id}/architect`, { method: 'POST', body: { instruction: request } });
+      toast(out.architect?.via === 'n8n' ? 'Prompt Architect wrote the 14 fields' : (out.architect?.via === 'engine' ? 'n8n did not answer — local engine filled the fields' : 'Prompt Architect did not write fields'));
+      viewMarketing();
+    } catch (err) { toast(err.message); archBtn.disabled = false; archBtn.textContent = 'Run Prompt Architect'; }
+  };
   const ap = $('btnAp');
   if (ap) ap.onclick = async () => {
-    try { await api(`/api/assets/${sel.id}/approve`, { method: 'POST', body: { approver: 'Polar' } }); toast('Approved'); viewMarketing(); }
-    catch (err) { toast(err.message); }
+    try {
+      await saveCopy(sel, true).catch(() => {});
+      await api(`/api/assets/${sel.id}/approve`, { method: 'POST', body: { approver: 'Polar' } });
+      toast('Approved');
+      viewMarketing();
+    } catch (err) { toast(err.message); }
   };
   const disc = $('btnDisc');
   if (disc) disc.onclick = async () => {
@@ -1241,12 +1344,23 @@ async function viewMarketing() {
     } catch (err) { toast(err.message); }
   };
   const del = $('btnDel');
-  if (del) del.onclick = async () => {
-    try {
-      await api(`/api/assets/${sel.id}`, { method: 'DELETE' });
-      toast(planned ? 'Plan deleted' : 'Piece deleted');
-      goMkt('');
-    } catch (err) { toast(err.message); }
+  if (del) del.onclick = () => {
+    openModal(`
+      <h2>Delete this ${planned ? 'plan' : 'piece'}?</h2>
+      <p class="muted">${esc(sel.title || sel.id)}</p>
+      <div class="outcomes">
+        <button class="btn danger" id="delYes">Delete</button>
+        <button class="btn" id="delNo">Keep</button>
+      </div>`);
+    $('delNo').onclick = closeModal;
+    $('delYes').onclick = async () => {
+      try {
+        await api(`/api/assets/${sel.id}`, { method: 'DELETE' });
+        closeModal();
+        toast(planned ? 'Plan deleted' : 'Piece deleted');
+        goMkt('');
+      } catch (err) { toast(err.message); }
+    };
   };
   const cp = $('btnCopyPub');
   if (cp) cp.onclick = () => copyText(curlPublish(sel.id, state.mktCh, true));

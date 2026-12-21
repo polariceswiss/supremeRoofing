@@ -2999,6 +2999,7 @@ function packAsset(id) {
     referenceFileId: doc.referenceFileId || '',
     recut: doc.recut || null,
     briefRequest: (doc.brief && doc.brief.request) || '',
+    architect: doc.architect || null,
   };
 }
 
@@ -3016,8 +3017,67 @@ function listAssetsBrief(q = '', limit = 25) {
 
 function pickArchitectFields(reply) {
   const r = reply && typeof reply === 'object' ? reply : {};
-  const inner = r.fields || r.reply?.fields || r.data?.fields || r.json?.fields;
-  return inner && typeof inner === 'object' && !Array.isArray(inner) ? inner : null;
+  const inner = r.fields || r.reply?.fields || r.data?.fields || r.json?.fields || r.promptSpec || r.patchFields || r.proposedPreview;
+  if (inner && typeof inner === 'object' && !Array.isArray(inner)) return inner;
+  if (PROMPT_KEYS.some((k) => r[k])) {
+    const out = {};
+    for (const k of PROMPT_KEYS) if (r[k] != null && String(r[k]).trim()) out[k] = r[k];
+    return Object.keys(out).length ? out : null;
+  }
+  const log = r.changes || r.changeLog;
+  if (Array.isArray(log) && log.length) {
+    const out = {};
+    for (const row of log) {
+      if (!row || !PROMPT_KEYS.includes(row.key)) continue;
+      if (row.value != null && String(row.value).trim()) out[row.key] = row.value;
+    }
+    if (Object.keys(out).length) return out;
+  }
+  return null;
+}
+
+function rememberArchitect(assetId, result) {
+  const fresh = dbState.docs[`assets/${assetId}`];
+  if (!fresh) return result;
+  fresh.architect = {
+    ok: !!result?.ok,
+    via: result?.via || 'none',
+    at: new Date().toISOString(),
+    error: result?.error || '',
+    summary: result?.summary || '',
+  };
+  saveDbNow();
+  return fresh.architect;
+}
+
+function setAssetSection(doc, key, value) {
+  const sections = Array.isArray(doc.sections) ? [...doc.sections] : [];
+  const i = sections.findIndex((s) => s.key === key);
+  const row = { key, value: String(value ?? '').slice(0, 4000) };
+  if (i >= 0) sections[i] = { ...sections[i], ...row };
+  else sections.push(row);
+  doc.sections = sections;
+}
+
+async function handleAssetPatch(req, res, id) {
+  const doc = dbState.docs[`assets/${id}`];
+  if (!doc) return sendJson(res, 404, { error: 'Asset not found', assetId: id });
+  const body = await readJsonBody(req);
+  if (body.caption != null || body.captions) {
+    const ch = normalizeChannel(body.channel || doc.channel || 'instagram');
+    const text = body.caption != null ? String(body.caption) : String((body.captions || {})[ch] || '');
+    const key = ch === 'tiktok' ? 'caption_tiktok' : ch === 'youtube' ? 'caption_youtube' : 'caption_instagram';
+    setAssetSection(doc, key, text);
+  }
+  if (body.memorable != null) doc.memorable = String(body.memorable).slice(0, 400);
+  if (body.brief != null) {
+    doc.brief = { ...(doc.brief || {}), request: String(body.brief).slice(0, 4000) };
+    doc.briefRequest = doc.brief.request;
+  }
+  if (body.title != null && String(body.title).trim()) doc.title = String(body.title).slice(0, 160);
+  doc.updatedAt = new Date().toISOString();
+  saveDbNow();
+  return sendJson(res, 200, { ok: true, asset: packAsset(id) });
 }
 
 function seedPromptSpecFromSections(doc) {
@@ -3044,7 +3104,7 @@ async function runPromptArchitect(assetId, instruction) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ instruction, assetId, render: 'none', source: 'studio-marketing' }),
-        signal: AbortSignal.timeout(90000),
+        signal: AbortSignal.timeout(180000),
       });
       const text = await r.text();
       let reply = {};
@@ -3056,10 +3116,18 @@ async function runPromptArchitect(assetId, instruction) {
         fresh.promptSpec = mergePromptSpec(fresh.promptSpec, fields);
         saveDbNow();
       }
-      const hasPhoto = PHOTO_KEYS.some((k) => dbState.docs[`assets/${assetId}`]?.promptSpec?.[k]);
-      if (hasPhoto) return { ok: true, via: 'n8n', summary: reply.summaryEs || reply.summary || reply.reply?.summaryEs || '' };
+      const n8nOk = r.ok && reply.ok !== false && reply.status !== 'blocked_by_guardrails';
+      if (n8nOk) {
+        return rememberArchitect(assetId, {
+          ok: true,
+          via: 'n8n',
+          summary: reply.summaryEs || reply.summary || reply.reply?.summaryEs || '',
+        });
+      }
+      throw new Error(reply.error || reply.summaryEs || `Prompt Architect HTTP ${r.status}`);
     } catch (e) {
       console.warn('[prompt-architect n8n]', e.message);
+      dbState.docs[`assets/${assetId}`].architect = { ok: false, via: 'n8n-miss', at: new Date().toISOString(), error: e.message };
     }
   }
   const current = effectivePromptSpec({ ...doc, id: assetId });
@@ -3088,9 +3156,9 @@ space: name an empty area of membrane or sky only. Never write the words logo, b
       fresh.promptSpec = mergePromptSpec(fresh.promptSpec, fields);
       saveDbNow();
     }
-    return { ok: true, via: 'engine', summary: data.summaryEs || '' };
+    return rememberArchitect(assetId, { ok: true, via: 'engine', summary: data.summaryEs || '' });
   }
-  return { ok: false, via: 'seed' };
+  return rememberArchitect(assetId, { ok: false, via: 'seed' });
 }
 
 async function handleDeskRun(req, res, preBody) {
@@ -3098,25 +3166,31 @@ async function handleDeskRun(req, res, preBody) {
   const request = String(body.request || '').trim();
   if (!request) return sendJson(res, 400, { error: 'Write what you want to produce.' });
   const asked = String(body.channel || 'instagram').toLowerCase();
-  if (['linkedin', 'facebook', 'telegram'].includes(asked)) return sendJson(res, 400, { error: 'Canal retirado. Solo Instagram, TikTok o YouTube.' });
+  if (['linkedin', 'facebook', 'telegram'].includes(asked)) return sendJson(res, 400, { error: 'Channel retired. Instagram, TikTok or YouTube only.' });
   const channel = normalizeChannel(asked);
   const kind = body.kind === 'mp4' || channel === 'youtube' ? 'mp4' : 'png';
   const ratio = body.ratio || (kind === 'mp4' ? '9:16' : '4:5');
-  const produced = await runEngineFunction({
-    fn: 'produce',
-    request,
-    type: body.type || 'visual',
-    channel,
-    requestReview: true,
-    critique: body.critique === true,
-    tags: [channel, 'desk'],
-  });
-  const id = produced.assetId;
-  if (!id) return sendJson(res, 500, { error: 'El motor no guardó la pieza.', produced });
+  const existingId = String(body.assetId || '').trim();
+  let produced = { assetId: existingId };
+  let id = existingId;
+  if (!id || !dbState.docs[`assets/${id}`]) {
+    produced = await runEngineFunction({
+      fn: 'produce',
+      request,
+      type: body.type || 'visual',
+      channel,
+      requestReview: true,
+      critique: body.critique === true,
+      tags: [channel, 'desk'],
+    });
+    id = produced.assetId;
+    if (!id) return sendJson(res, 500, { error: 'The engine did not save the piece.', produced });
+  }
   const doc = dbState.docs[`assets/${id}`];
   if (doc) {
     doc.channel = channel;
     if (body.referenceFileId) doc.referenceFileId = String(body.referenceFileId);
+    doc.brief = { ...(doc.brief || {}), request };
     saveDbSoon();
   }
   let architect = { ok: false, via: 'none' };
@@ -3138,7 +3212,7 @@ async function handleDeskRun(req, res, preBody) {
   if (mode === 'plan') {
     return sendJson(res, 200, {
       ok: true, mode: 'plan', blocked, produced, architect, asset: packAsset(id),
-      ask: '¿Quieres construir esta pieza?',
+      ask: 'Switch to Build to compose art.',
     });
   }
   const fresh = dbState.docs[`assets/${id}`];
@@ -3151,13 +3225,13 @@ async function handleDeskRun(req, res, preBody) {
   if (out.status >= 400) {
     return sendJson(res, 200, {
       ok: false, mode: 'build', blocked, produced, architect,
-      error: out.json.error || (blocked ? 'Copy en revisión y falló el render.' : 'Falló el render.'),
+      error: out.json.error || (blocked ? 'Copy is in review and render failed.' : 'Render failed.'),
       asset: packAsset(id),
     });
   }
   return sendJson(res, 200, {
     ok: true, mode: 'build', blocked, produced, architect, render: out.json, asset: packAsset(id),
-    error: blocked ? 'Copy en revisión por claims. El arte sí se compuso.' : undefined,
+    error: blocked ? 'Copy is in review for claims. Art still composed.' : undefined,
   });
 }
 
@@ -3604,6 +3678,17 @@ const server = http.createServer(async (req, res) => {
       if (oneAsset && method === 'DELETE') {
         if (!deleteAssetDoc(oneAsset[1])) return sendJson(res, 404, { error: 'Asset not found', assetId: oneAsset[1] });
         return sendJson(res, 200, { ok: true, deleted: oneAsset[1] });
+      }
+      if (oneAsset && (method === 'PATCH' || method === 'PUT')) return await handleAssetPatch(req, res, oneAsset[1]);
+      const architectRoute = pathname.match(/^\/api\/assets\/([^/]+)\/architect$/);
+      if (architectRoute && method === 'POST') {
+        const id = architectRoute[1];
+        if (!dbState.docs[`assets/${id}`]) return sendJson(res, 404, { error: 'Asset not found', assetId: id });
+        const body = await readJsonBody(req);
+        const instruction = String(body.instruction || body.request || dbState.docs[`assets/${id}`].brief?.request || '').trim();
+        if (!instruction) return sendJson(res, 400, { error: 'Write the brief first' });
+        const architect = await runPromptArchitect(id, instruction);
+        return sendJson(res, 200, { ok: !!architect.ok, architect, asset: packAsset(id) });
       }
       const promptRoute = pathname.match(/^\/api\/assets\/([^/]+)\/prompt$/);
       if (promptRoute) return await handlePromptDirection(req, res, method, promptRoute[1]);
