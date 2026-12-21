@@ -66,6 +66,8 @@ If n8n is down you can still Plan/Build locally; there will be no live publish a
 
 The 14 fields live on the right. Plan fills them through **n8n Prompt Architect**. Build uses them. They are not the approved caption. A banner under the photo says if Architect wrote the fields, or if n8n missed and the local engine filled them.
 
+If you do not like a field: **Keep** (lock it), **Refresh** (rewrite it), **Another** (a different take), **Undo**. **Refresh plan** rewrites unlocked fields. **New take** makes a new piece from the same brief with a different angle — the old one stays. Caption has Refresh / Another / Undo too.
+
 **This week** (top, empty composer) is the Mon–Sun posting board. The pills show what is connected (teal = on). **Install minds** puts the n8n team on this book; it does not turn the queue on.
 
 ---
@@ -81,6 +83,8 @@ Under the photo (stay visible if you Hide fields):
 | **Discard** | Does not post. Leaves the line. Memory Reject |
 | **Save copy** | Writes caption, brief, and 14 fields |
 | **Run Prompt Architect** | Re-runs the n8n 14-field team on this piece |
+| **Refresh plan** | Rewrites unlocked 14 fields + caption |
+| **New take** | New piece, same brief, different focal point |
 | **Delete piece** | Confirm, then remove it from the book |
 
 Right dock, after Approve:

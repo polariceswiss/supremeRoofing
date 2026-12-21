@@ -54,6 +54,19 @@ If copy changes afterward, it must be approved again.
 
 Plan on an existing piece calls Prompt Architect on **that** piece. It does not spawn a new one. Build composes from the 14 fields after Architect has written them. A banner says whether n8n wrote the fields or the local engine filled a miss.
 
+## Refresh, Keep, Another, New take
+
+Each of the 14 fields (and the caption) has:
+
+| Action | Effect |
+|---|---|
+| **Keep** | Lock. Prompt Architect will not change it on Refresh plan. |
+| **Refresh** | Rewrite this field (n8n Prompt Architect). Others stay. Undo restores the last value. |
+| **Another** | A distinct alternative of this field, not a paraphrase. |
+| **Undo** | Last version of that field or caption. |
+
+On the piece: **Refresh plan** rewrites unlocked fields + caption. **New take** creates a **new** piece from the same brief with a different focal point (drain vs seam vs curb…). The old piece stays. `POST /api/assets/:id/take`, `POST /api/assets/:id/copy`.
+
 ## Recut from reviewer
 
 Reporting → **Rebuild with these notes** (when the Network reviewer left issues or low views). `POST /api/assets/:id/recut` copies reviewer notes onto the 14 fields and brief, sets status `recut`, drops the piece from the queue, and opens Marketing in **Build**. It does **not** run FFmpeg by itself. Approve again before the queue.
@@ -81,4 +94,5 @@ New piece · Posting queue · Install minds.
 - [x] English UI.
 - [x] Approve / Discard / Save copy / Delete / View full size sit under the photo after Build.
 - [x] Plan goes through n8n Prompt Architect; local engine is a miss fallback, never a silent overwrite.
+- [x] Per-field Keep / Refresh / Another / Undo; Refresh plan; New take; caption Refresh / Another.
 - [x] Week and pills visible without opening n8n.

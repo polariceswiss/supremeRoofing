@@ -306,8 +306,26 @@ function pieceActionsHtml(sel, built) {
     <button type="button" class="btn" id="btnDisc" ${sel.discarded ? 'disabled' : ''}>Discard</button>
     <button type="button" class="btn" id="btnSaveCopy">Save copy</button>
     <button type="button" class="btn" id="btnArchitect">Run Prompt Architect</button>
+    <button type="button" class="btn" id="btnRefreshPlan">Refresh plan</button>
+    <button type="button" class="btn" id="btnNewTake">New take</button>
     <button type="button" class="btn danger" id="btnDel">${built ? 'Delete piece' : 'Delete plan'}</button>
   </div>`;
+}
+
+function fieldOpsHtml(key, sel) {
+  if (!sel) return '';
+  const kept = (sel.locks || []).includes(key);
+  const canUndo = (sel.history || {})[key] > 0;
+  return `<span class="st-field-ops">
+    <button type="button" class="${kept ? 'on' : ''}" data-keep="${esc(key)}" title="Architect will not change this field">${kept ? 'Kept' : 'Keep'}</button>
+    <button type="button" data-refresh="${esc(key)}" title="Rewrite this field">Refresh</button>
+    <button type="button" data-another="${esc(key)}" title="A different take of this field">Another</button>
+    <button type="button" data-undo="${esc(key)}" ${canUndo ? '' : 'disabled'} title="Restore the last version">Undo</button>
+  </span>`;
+}
+
+function capKeyOf(ch) {
+  return ch === 'tiktok' ? 'caption_tiktok' : ch === 'youtube' ? 'caption_youtube' : 'caption_instagram';
 }
 
 function openZoom(sel) {
@@ -336,6 +354,27 @@ async function saveCopy(sel, quiet = false) {
     },
   });
   if (!quiet) toast('Copy saved');
+}
+
+function archToast(out) {
+  const v = out?.architect?.via || out?.copy?.via || '';
+  if (out?.copy && !out?.architect) return out.copy.ok ? 'Caption rewritten' : (out.copy.error || 'Caption did not rewrite');
+  if (v === 'n8n') return 'Prompt Architect (n8n) wrote the fields';
+  if (v === 'engine') return 'n8n did not answer — local engine filled the fields';
+  return 'Prompt Architect did not write fields';
+}
+
+async function runMktArchitect(sel, body, busyEl, busyLabel) {
+  if (!sel) return;
+  if (busyEl) {
+    busyEl.disabled = true;
+    if (busyLabel) busyEl.textContent = busyLabel;
+  }
+  await saveCopy(sel, true).catch(() => {});
+  const out = await api(`/api/assets/${sel.id}/architect`, { method: 'POST', body: { instruction: (state.prodReq || '').trim(), channel: state.mktCh, ...body } });
+  toast(archToast(out));
+  viewMarketing();
+  return out;
 }
 
 function goQueue() {
@@ -984,18 +1023,29 @@ function saveDraft() {
   if (el) state.prodReq = el.value;
 }
 
-function promptFieldsHtml(dir, empty = false) {
+function promptFieldsHtml(dir, empty = false, sel = null) {
   const byKey = Object.fromEntries((dir?.fields || []).map((f) => [f.key, f]));
   const filled = PROMPT_FIELDS.filter((f) => !empty && (byKey[f.key]?.custom || byKey[f.key]?.value)).length;
   const head = `<p class="st-filled">${empty ? 'Empty. They fill when you run Plan.' : `${filled} of ${PROMPT_FIELDS.length} fields written`}</p>`;
-  return head + PROMPT_GROUPS.map(([gid, _es, en]) => `
+  const tools = (!empty && sel) ? `<div class="st-dock-ops">
+    <button type="button" class="btn" id="btnRefreshDock">Refresh unlocked</button>
+    <button type="button" class="btn" id="btnTakeDock">New take</button>
+  </div>
+  <p class="st-note">Keep a field you like. Refresh rewrites it. Another gives a different take. New take creates a new piece with a new angle.</p>` : '';
+  return head + tools + PROMPT_GROUPS.map(([gid, _es, en]) => `
     <details class="st-prompt" ${empty ? '' : 'open'}>
       <summary>${esc(en)}</summary>
       ${PROMPT_FIELDS.filter((f) => f.group === gid).map((f) => {
         const row = byKey[f.key] || {};
         const val = empty ? '' : (row.value || '');
-        return `<label for="pf_${f.key}">${esc(f.en[0])}</label>
-          <textarea id="pf_${f.key}" rows="${f.rows || 2}" maxlength="${f.max || 1200}" placeholder="${esc(f.en[1])}">${esc(val)}</textarea>`;
+        const kept = (sel?.locks || []).includes(f.key);
+        return `<div class="st-field ${kept ? 'is-kept' : ''}">
+          <div class="st-field-head">
+            <label for="pf_${f.key}">${esc(f.en[0])}</label>
+            ${empty ? '' : fieldOpsHtml(f.key, sel)}
+          </div>
+          <textarea id="pf_${f.key}" rows="${f.rows || 2}" maxlength="${f.max || 1200}" placeholder="${esc(f.en[1])}">${esc(val)}</textarea>
+        </div>`;
       }).join('')}
     </details>`).join('');
 }
@@ -1214,7 +1264,14 @@ async function viewMarketing() {
       <h2>${sel ? (sel.recut ? 'Rebuild with reviewer notes' : built ? 'Rebuild this piece' : 'Finish the plan') : 'What do you want to make?'}</h2>
       ${sel && !built ? `<div class="st-summary">${esc(sel.memorable || sel.headline || `${filledN} of 14 fields written. Select Build to compose art.`)}</div>` : ''}
       ${controls}
-      ${sel ? `<label>Caption · ${esc(ch)}</label>
+      ${sel ? `<div class="st-field-head">
+        <label>Caption · ${esc(ch)}</label>
+        <span class="st-field-ops">
+          <button type="button" data-cap="refresh" title="Rewrite this caption">Refresh</button>
+          <button type="button" data-cap="another" title="A different caption">Another</button>
+          <button type="button" data-cap="undo" ${(sel.history || {})[capKeyOf(ch)] ? '' : 'disabled'} title="Restore the last caption">Undo</button>
+        </span>
+      </div>
       <textarea id="capBody" rows="5">${esc(cap)}</textarea>` : ''}
       ${recutReady && !sel?.recut ? `<button type="button" class="btn ghost st-recut-go" id="btnRecutHere">Rebuild with these notes</button>` : ''}
     </div>`;
@@ -1243,7 +1300,7 @@ async function viewMarketing() {
       </section>
       <aside class="st-dock">
         <div class="st-kicker">${planned ? 'Plan · 14 fields' : sel ? '14 fields' : '14 fields · fill on Plan'}</div>
-        ${promptFieldsHtml(dir, !sel)}
+        ${promptFieldsHtml(dir, !sel, sel)}
         ${enginePrompt ? `<details class="st-prompt"><summary>Prompt that makes the photo</summary><pre class="st-engine">${esc(enginePrompt)}</pre></details>` : ''}
         ${sel ? `
           ${built ? `<div class="st-actions">
@@ -1291,17 +1348,87 @@ async function viewMarketing() {
   const archBtn = $('btnArchitect');
   if (archBtn && sel) archBtn.onclick = async () => {
     saveDraft();
-    const request = (state.prodReq || '').trim();
-    if (!request) { toast('Write the brief first'); $('prodReq')?.focus(); return; }
-    archBtn.disabled = true;
-    archBtn.textContent = 'Prompt Architect…';
-    try {
-      await saveCopy(sel, true).catch(() => {});
-      const out = await api(`/api/assets/${sel.id}/architect`, { method: 'POST', body: { instruction: request } });
-      toast(out.architect?.via === 'n8n' ? 'Prompt Architect wrote the 14 fields' : (out.architect?.via === 'engine' ? 'n8n did not answer — local engine filled the fields' : 'Prompt Architect did not write fields'));
-      viewMarketing();
-    } catch (err) { toast(err.message); archBtn.disabled = false; archBtn.textContent = 'Run Prompt Architect'; }
+    if (!(state.prodReq || '').trim()) { toast('Write the brief first'); $('prodReq')?.focus(); return; }
+    try { await runMktArchitect(sel, { intent: 'plan' }, archBtn, 'Prompt Architect…'); }
+    catch (err) { toast(err.message); archBtn.disabled = false; archBtn.textContent = 'Run Prompt Architect'; }
   };
+  const bindTake = (el) => {
+    if (!el || !sel) return;
+    el.onclick = async () => {
+      saveDraft();
+      if (!(state.prodReq || '').trim()) { toast('Write the brief first'); $('prodReq')?.focus(); return; }
+      el.disabled = true;
+      el.textContent = 'New take…';
+      try {
+        await saveCopy(sel, true).catch(() => {});
+        const out = await api(`/api/assets/${sel.id}/take`, { method: 'POST', body: { instruction: (state.prodReq || '').trim() } });
+        toast(out.architect?.via === 'n8n' ? 'New take · Prompt Architect (n8n)' : 'New take ready');
+        if (out.asset?.id) goMkt(out.asset.id);
+        else viewMarketing();
+      } catch (err) { toast(err.message); el.disabled = false; el.textContent = 'New take'; }
+    };
+  };
+  bindTake($('btnNewTake'));
+  bindTake($('btnTakeDock'));
+  const bindRefreshPlan = (el) => {
+    if (!el || !sel) return;
+    el.onclick = async () => {
+      try { await runMktArchitect(sel, { intent: 'refresh' }, el, 'Refreshing…'); }
+      catch (err) { toast(err.message); el.disabled = false; }
+    };
+  };
+  bindRefreshPlan($('btnRefreshPlan'));
+  bindRefreshPlan($('btnRefreshDock'));
+  $('main').querySelectorAll('[data-keep]').forEach((b) => {
+    b.onclick = async () => {
+      try {
+        const key = b.dataset.keep;
+        const on = !b.classList.contains('on');
+        await api(`/api/assets/${sel.id}`, { method: 'PATCH', body: { lock: key, on } });
+        toast(on ? `Kept ${key}` : `Unlocked ${key}`);
+        viewMarketing();
+      } catch (err) { toast(err.message); }
+    };
+  });
+  $('main').querySelectorAll('[data-refresh]').forEach((b) => {
+    b.onclick = async () => {
+      try { await runMktArchitect(sel, { intent: 'field', keys: [b.dataset.refresh] }, b, '…'); }
+      catch (err) { toast(err.message); b.disabled = false; }
+    };
+  });
+  $('main').querySelectorAll('[data-another]').forEach((b) => {
+    b.onclick = async () => {
+      try { await runMktArchitect(sel, { intent: 'field', keys: [b.dataset.another], another: true }, b, '…'); }
+      catch (err) { toast(err.message); b.disabled = false; }
+    };
+  });
+  $('main').querySelectorAll('[data-undo]').forEach((b) => {
+    b.onclick = async () => {
+      try {
+        await api(`/api/assets/${sel.id}`, { method: 'PATCH', body: { undo: b.dataset.undo } });
+        toast('Restored');
+        viewMarketing();
+      } catch (err) { toast(err.message); }
+    };
+  });
+  $('main').querySelectorAll('[data-cap]').forEach((b) => {
+    b.onclick = async () => {
+      const op = b.dataset.cap;
+      try {
+        if (op === 'undo') {
+          await api(`/api/assets/${sel.id}`, { method: 'PATCH', body: { undo: capKeyOf(state.mktCh) } });
+          toast('Caption restored');
+          viewMarketing();
+          return;
+        }
+        b.disabled = true;
+        await saveCopy(sel, true).catch(() => {});
+        const out = await api(`/api/assets/${sel.id}/copy`, { method: 'POST', body: { another: op === 'another', channel: state.mktCh } });
+        toast(out.copy?.ok ? (op === 'another' ? 'Another caption' : 'Caption refreshed') : (out.copy?.error || 'Caption did not rewrite'));
+        viewMarketing();
+      } catch (err) { toast(err.message); b.disabled = false; }
+    };
+  });
   const ap = $('btnAp');
   if (ap) ap.onclick = async () => {
     try {

@@ -142,7 +142,7 @@ Timer source of truth: Studio, not n8n. n8n executes the post.
 
 ## 5. How a piece thinks
 
-1. **Plan** — n8n Prompt Architect (`PROMPT_WEBHOOK_URL`) fills 14 fields. Studio never overwrites a completed n8n run with the local engine. Local engine only if n8n is unreachable. No art. Stage bar under the photo: Approve, Discard, Save copy, Run Prompt Architect, Delete, View full size.
+1. **Plan** — n8n Prompt Architect (`PROMPT_WEBHOOK_URL`) fills 14 fields. Studio never overwrites a completed n8n run with the local engine. Local engine only if n8n is unreachable. No art. Stage bar: Approve, Discard, Save copy, Run Prompt Architect, Refresh plan, New take, Delete, View full size. Each field: Keep / Refresh / Another / Undo. Caption: Refresh / Another / Undo. `POST /api/assets/:id/take` clones a new piece with a different angle.
 2. **Build** — PNG compositor or MP4 + voice engine. Governance (IL #104.018326) can block claims.
 3. **Approve** — cryptographic hash of the content. Writes `memory/*` kind `approved`.
 4. **Discard** — leaves the line. `memory/*` kind `rejected`. Does not post.

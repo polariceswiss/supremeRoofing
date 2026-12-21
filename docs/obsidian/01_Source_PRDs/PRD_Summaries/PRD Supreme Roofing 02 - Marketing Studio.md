@@ -63,9 +63,13 @@ Stay on screen if you Hide fields.
 | **Discard** | Does not post; leaves the line |
 | **Save copy** | Persists caption, brief, and 14 fields |
 | **Run Prompt Architect** | n8n writes the 14 fields. Local engine only if n8n misses. |
+| **Refresh plan** | Rewrites unlocked fields + caption |
+| **New take** | New piece, same brief, different angle |
 | **Delete piece** | Confirm, then remove |
 
-If copy changes afterward, it must be approved again. Plan on an existing piece does not spawn a new one.
+Each 14-field row: **Keep** / **Refresh** / **Another** / **Undo**. Caption: Refresh / Another / Undo.
+
+If copy changes afterward, it must be approved again. Plan on an existing piece does not spawn a new one. New take does.
 
 ## Recut from reviewer
 
@@ -94,6 +98,7 @@ New piece · Posting queue · Install minds.
 - [x] English UI.
 - [x] Approve / Discard / Save copy / Delete / View full size sit under the photo after Build.
 - [x] Plan goes through n8n Prompt Architect; local engine is a miss fallback, never a silent overwrite.
+- [x] Per-field Keep / Refresh / Another / Undo; Refresh plan; New take; caption Refresh / Another.
 - [x] Week and pills visible without opening n8n.
 
 Next: [[PRD Supreme Roofing 03 - Posting Queue]]

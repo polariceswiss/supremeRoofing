@@ -5,7 +5,7 @@
 **Timezone:** America/Chicago  
 **App:** http://127.0.0.1:9920/  
 **n8n (tag `supreme-roofing` only):** http://127.0.0.1:5678/  
-**Index version:** 2026-12-20 (piece actions v=29)
+**Index version:** 2026-12-20 (prompt refresh v=30)
 
 The product UI is in **English**. These documents use the same screen names.
 

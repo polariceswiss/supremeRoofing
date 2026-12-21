@@ -474,7 +474,7 @@ async function handleAiJson(req, res, body) {
   const spec = openAiCompatibleSpec(prov);
   const payload = {
     model: spec.model,
-    temperature: 0.2,
+    temperature: Number.isFinite(Number(body.temperature)) ? Math.min(1.2, Math.max(0, Number(body.temperature))) : 0.2,
     max_tokens: 3400,
     messages: [
       { role: 'system', content: 'You reply strictly with one valid JSON object and nothing else.' },
@@ -3000,6 +3000,9 @@ function packAsset(id) {
     recut: doc.recut || null,
     briefRequest: (doc.brief && doc.brief.request) || '',
     architect: doc.architect || null,
+    parentId: doc.parentId || '',
+    locks: Array.isArray(doc.promptLocks) ? doc.promptLocks : [],
+    history: Object.fromEntries(Object.entries(doc.promptHistory || {}).map(([k, v]) => [k, Array.isArray(v) ? v.length : 0])),
   };
 }
 
@@ -3059,14 +3062,119 @@ function setAssetSection(doc, key, value) {
   doc.sections = sections;
 }
 
+function captionKeyOf(channel) {
+  const ch = normalizeChannel(channel || 'instagram');
+  return ch === 'tiktok' ? 'caption_tiktok' : ch === 'youtube' ? 'caption_youtube' : 'caption_instagram';
+}
+
+function pushHistory(doc, key, value) {
+  if (!key) return;
+  const hist = { ...(doc.promptHistory || {}) };
+  const stack = Array.isArray(hist[key]) ? hist[key].slice() : [];
+  const next = String(value ?? '');
+  if (stack[stack.length - 1] === next) return;
+  stack.push(next);
+  hist[key] = stack.slice(-5);
+  doc.promptHistory = hist;
+}
+
+function undoHistory(doc, key) {
+  const hist = { ...(doc.promptHistory || {}) };
+  const stack = Array.isArray(hist[key]) ? hist[key].slice() : [];
+  if (!stack.length) return null;
+  const prev = stack.pop();
+  hist[key] = stack;
+  doc.promptHistory = hist;
+  return prev;
+}
+
+function lockedKeysOf(doc, extra = []) {
+  const locks = [...(Array.isArray(doc.promptLocks) ? doc.promptLocks : []), ...(Array.isArray(extra) ? extra : [])];
+  return [...new Set(locks.filter((k) => PROMPT_KEYS.includes(k)))];
+}
+
+function freezeSpec(doc, keys) {
+  const spec = effectivePromptSpec({ ...doc, id: doc.id });
+  const out = {};
+  for (const k of keys) if (spec[k]) out[k] = spec[k];
+  return out;
+}
+
+function buildArchitectInstruction(doc, opts = {}) {
+  const brief = String(opts.brief || doc.brief?.request || doc.title || '').trim();
+  const keep = lockedKeysOf(doc, opts.keep);
+  const keys = (opts.keys || []).filter((k) => PROMPT_KEYS.includes(k));
+  const intent = opts.intent || 'plan';
+  const current = effectivePromptSpec({ ...doc, id: doc.id });
+  const lockLine = keep.length ? `LOCKED — do not change: ${keep.join(', ')}.` : 'No fields are locked.';
+  const house = `Supreme Roofing LLC, Palatine IL, license #104.018326. Offer: Free Commercial Roof Inspection & Photo Report. Never put lettering, logos, URLs or badges in photo fields. No insurance payouts, no waived deductibles, no free roof. No invented jobs or reviews.`;
+  if (intent === 'field' && keys[0]) {
+    const k = keys[0];
+    const distinct = opts.another ? 'Write a DISTINCT alternative. Do not paraphrase. Change hour, angle, focal detail or weather while staying on the same roof system and brief.' : 'Refresh this field: tighter, more specific commercial-roof photography direction. Keep the same roof system as the brief.';
+    return `${house}
+
+DIRECTOR BRIEF
+${brief}
+
+Rewrite ONLY "${k}" (${k}) on piece "${doc.title || ''}". ${lockLine}
+Current ${k}:
+${current[k] || '(empty)'}
+
+${distinct}
+Return the full 14-field JSON but only ${k} may change.`;
+  }
+  if (intent === 'new-take') {
+    return `${house}
+
+DIRECTOR BRIEF
+${brief}
+
+NEW TAKE of "${opts.siblingTitle || doc.title || 'the current piece'}".
+Do not repeat this subject: ${String(opts.siblingSubject || current.subject || '').slice(0, 400)}
+Pick a clearly different commercial-roof focal point that still serves the brief (drain vs seam vs curb vs parapet vs freeze-thaw vs metal lap — whichever this piece did not already own). ${lockLine}
+Fill every photo field. headline<=110, cta<=52, kicker<=40, voice<=620.`;
+  }
+  if (intent === 'another' || intent === 'refresh') {
+    return `${house}
+
+DIRECTOR BRIEF
+${brief}
+
+${intent === 'another' ? 'NEW PLAN on this piece: a clearly different creative angle from the current 14 fields.' : 'Refresh all UNLOCKED 14 fields. Tighter commercial-roof direction. Do not fall back to a generic dusk TPO house default.'}
+${lockLine}
+Current fields:
+${JSON.stringify(current, null, 2)}`;
+  }
+  return brief;
+}
+
 async function handleAssetPatch(req, res, id) {
   const doc = dbState.docs[`assets/${id}`];
   if (!doc) return sendJson(res, 404, { error: 'Asset not found', assetId: id });
   const body = await readJsonBody(req);
+  if (body.undo) {
+    const key = String(body.undo);
+    const prev = undoHistory(doc, key);
+    if (prev == null) return sendJson(res, 400, { error: 'Nothing to undo on that field' });
+    if (PROMPT_KEYS.includes(key)) doc.promptSpec = mergePromptSpec(doc.promptSpec, { [key]: prev });
+    else if (key.startsWith('caption_')) setAssetSection(doc, key, prev);
+    else if (key === 'memorable') doc.memorable = String(prev).slice(0, 400);
+    doc.updatedAt = new Date().toISOString();
+    saveDbNow();
+    return sendJson(res, 200, { ok: true, undone: key, asset: packAsset(id) });
+  }
+  if (body.lock) {
+    const key = String(body.lock);
+    if (!PROMPT_KEYS.includes(key)) return sendJson(res, 400, { error: 'Unknown field', accepted: PROMPT_KEYS });
+    const locks = new Set(Array.isArray(doc.promptLocks) ? doc.promptLocks : []);
+    if (body.on === false) locks.delete(key);
+    else locks.add(key);
+    doc.promptLocks = [...locks];
+  }
   if (body.caption != null || body.captions) {
     const ch = normalizeChannel(body.channel || doc.channel || 'instagram');
     const text = body.caption != null ? String(body.caption) : String((body.captions || {})[ch] || '');
-    const key = ch === 'tiktok' ? 'caption_tiktok' : ch === 'youtube' ? 'caption_youtube' : 'caption_instagram';
+    const key = captionKeyOf(ch);
     setAssetSection(doc, key, text);
   }
   if (body.memorable != null) doc.memorable = String(body.memorable).slice(0, 400);
@@ -3092,30 +3200,64 @@ function seedPromptSpecFromSections(doc) {
   doc.promptSpec = spec;
 }
 
-async function runPromptArchitect(assetId, instruction) {
+function snapshotKeys(doc, keys) {
+  const spec = effectivePromptSpec({ ...doc, id: doc.id });
+  for (const k of keys) pushHistory(doc, k, spec[k] || '');
+}
+
+function applyArchitectFields(assetId, fields, opts = {}) {
+  const fresh = dbState.docs[`assets/${assetId}`];
+  if (!fresh || !fields || typeof fields !== 'object') return;
+  const keep = lockedKeysOf(fresh, opts.keep);
+  const only = (opts.keys || []).filter((k) => PROMPT_KEYS.includes(k));
+  const before = { ...(fresh.promptSpec || {}) };
+  const incoming = { ...fields };
+  for (const k of keep) delete incoming[k];
+  if (only.length) {
+    const slim = {};
+    for (const k of only) if (incoming[k] != null) slim[k] = incoming[k];
+    fresh.promptSpec = mergePromptSpec(before, slim);
+  } else {
+    fresh.promptSpec = mergePromptSpec(before, incoming);
+    const frozen = freezeSpec({ ...fresh, promptSpec: before }, keep);
+    if (Object.keys(frozen).length) fresh.promptSpec = mergePromptSpec(fresh.promptSpec, frozen);
+  }
+  saveDbNow();
+}
+
+async function runPromptArchitect(assetId, instruction, opts = {}) {
   const doc = dbState.docs[`assets/${assetId}`];
   if (!doc) return { ok: false, via: 'none' };
   seedPromptSpecFromSections(doc);
+  const keep = lockedKeysOf(doc, opts.keep);
+  const only = (opts.keys || []).filter((k) => PROMPT_KEYS.includes(k));
+  const changing = only.length ? only : PROMPT_KEYS.filter((k) => !keep.includes(k));
+  snapshotKeys(doc, changing);
   saveDbNow();
+  const frozen = freezeSpec(doc, keep);
   const url = String(process.env.PROMPT_WEBHOOK_URL || '').trim();
   if (url) {
     try {
       const r = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instruction, assetId, render: 'none', source: 'studio-marketing' }),
+        body: JSON.stringify({
+          instruction,
+          assetId,
+          render: 'none',
+          source: 'studio-marketing',
+          intent: opts.intent || 'plan',
+          keys: only,
+          keep,
+          fields: frozen,
+        }),
         signal: AbortSignal.timeout(180000),
       });
       const text = await r.text();
       let reply = {};
       try { reply = text ? JSON.parse(text) : {}; } catch { reply = {}; }
       if (Array.isArray(reply)) reply = reply[0] || {};
-      const fields = pickArchitectFields(reply);
-      const fresh = dbState.docs[`assets/${assetId}`];
-      if (fields && fresh) {
-        fresh.promptSpec = mergePromptSpec(fresh.promptSpec, fields);
-        saveDbNow();
-      }
+      applyArchitectFields(assetId, pickArchitectFields(reply), { keep, keys: only });
       const n8nOk = r.ok && reply.ok !== false && reply.status !== 'blocked_by_guardrails';
       if (n8nOk) {
         return rememberArchitect(assetId, {
@@ -3133,11 +3275,15 @@ async function runPromptArchitect(assetId, instruction) {
   const current = effectivePromptSpec({ ...doc, id: assetId });
   const out = await callHandler(handleAiJson, {
     fn: 'promptArchitect',
+    temperature: opts.intent === 'another' || opts.another ? 0.75 : 0.3,
     prompt: `You are the 14-field Prompt Architect for Supreme Roofing LLC (Palatine IL, license #104.018326).
 Write photography direction for a commercial roofing advertisement. No insurance payouts, no waived deductibles, no free roof. Offer is "Free Commercial Roof Inspection & Photo Report". Never put lettering in the photograph.
 
 INSTRUCTION FROM DIRECTOR
 ${instruction}
+
+LOCKED FIELDS (copy unchanged)
+${JSON.stringify(frozen, null, 2)}
 
 CURRENT FIELDS
 ${JSON.stringify(current, null, 2)}
@@ -3151,14 +3297,91 @@ space: name an empty area of membrane or sky only. Never write the words logo, b
   const data = out.json?.data || {};
   const fields = data.fields && typeof data.fields === 'object' ? data.fields : data;
   if (out.status < 400 && fields && typeof fields === 'object') {
-    const fresh = dbState.docs[`assets/${assetId}`];
-    if (fresh) {
-      fresh.promptSpec = mergePromptSpec(fresh.promptSpec, fields);
-      saveDbNow();
-    }
+    applyArchitectFields(assetId, fields, { keep, keys: only });
     return rememberArchitect(assetId, { ok: true, via: 'engine', summary: data.summaryEs || '' });
   }
   return rememberArchitect(assetId, { ok: false, via: 'seed' });
+}
+
+async function runCaptionArchitect(assetId, opts = {}) {
+  const doc = dbState.docs[`assets/${assetId}`];
+  if (!doc) return { ok: false, via: 'none' };
+  const channel = normalizeChannel(opts.channel || doc.channel || 'instagram');
+  const key = captionKeyOf(channel);
+  const sections = Object.fromEntries((doc.sections || []).map((s) => [s.key, s.value]));
+  const currentCap = sections[key] || sections.posts || '';
+  pushHistory(doc, key, currentCap);
+  if (doc.memorable) pushHistory(doc, 'memorable', doc.memorable);
+  saveDbNow();
+  const spec = effectivePromptSpec({ ...doc, id: assetId });
+  const another = opts.intent === 'another' || opts.another;
+  const out = await callHandler(handleAiJson, {
+    fn: 'captionArchitect',
+    temperature: another ? 0.8 : 0.35,
+    prompt: `You write Instagram/TikTok/YouTube captions for Supreme Roofing LLC (Palatine IL, license #104.018326).
+Offer: Free Commercial Roof Inspection & Photo Report. Never insurance payouts, waived deductibles, free roofs, invented jobs, reviews or revenue.
+Channel: ${channel}.
+Brief: ${doc.brief?.request || doc.title || ''}
+Headline: ${spec.headline || ''}
+CTA: ${spec.cta || ''}
+Memorable: ${doc.memorable || ''}
+Current caption: ${currentCap || '(empty)'}
+${another ? 'Write a DISTINCT caption. Do not paraphrase the current one.' : 'Refresh the caption: tighter, more specific, still the same roof story.'}
+English. 80–420 characters. No hashtag spam (max 3). End with the Palatine phone (847) 787-7363 or the offer, not both stacked.
+
+Return ONLY JSON: {"caption":"...","memorable":"one sentence"}`,
+  });
+  const data = out.json?.data || {};
+  const caption = String(data.caption || data.text || '').trim();
+  if (out.status >= 400 || !caption) return { ok: false, via: out.json?.provider || 'none', error: out.json?.error || 'Caption architect did not write' };
+  setAssetSection(doc, key, caption.slice(0, 2200));
+  if (data.memorable) doc.memorable = String(data.memorable).slice(0, 400);
+  doc.updatedAt = new Date().toISOString();
+  saveDbNow();
+  return { ok: true, via: out.json?.provider || 'engine', caption: caption.slice(0, 2200) };
+}
+
+async function handleNewTake(req, res, id) {
+  const src = dbState.docs[`assets/${id}`];
+  if (!src) return sendJson(res, 404, { error: 'Asset not found', assetId: id });
+  const body = await readJsonBody(req).catch(() => ({}));
+  const brief = String(body.instruction || body.request || src.brief?.request || src.title || '').trim();
+  if (!brief) return sendJson(res, 400, { error: 'Write the brief first' });
+  const newId = newAssetId();
+  saveAssetServer({
+    id: newId,
+    type: src.type || 'visual',
+    variant: src.variant || '',
+    title: `${src.title || 'Piece'} — new take`,
+    audience: src.audience || 'property_manager',
+    service: src.service || 'inspection',
+    channel: normalizeChannel(src.channel || 'instagram'),
+    parentId: id,
+    origin: 'take',
+    generatedBy: 'prompt-architect',
+    brief: { ...(src.brief || {}), request: brief },
+    sections: [],
+    promptSpec: {},
+    promptLocks: [],
+    reviewRequested: true,
+    memorable: '',
+    tags: ['desk', 'take'],
+  }, `New take from ${id}`);
+  const instruction = buildArchitectInstruction(dbState.docs[`assets/${newId}`], {
+    intent: 'new-take',
+    brief,
+    siblingTitle: src.title,
+    siblingSubject: (src.promptSpec || {}).subject,
+  });
+  const architect = await runPromptArchitect(newId, instruction, { intent: 'new-take' });
+  await runCaptionArchitect(newId, { intent: 'refresh', channel: src.channel }).catch(() => {});
+  const fresh = dbState.docs[`assets/${newId}`];
+  const headline = (fresh?.promptSpec || {}).headline;
+  if (headline && fresh) {
+    fresh.title = String(headline).slice(0, 110);
+    saveDbNow();
+  }
+  return sendJson(res, 200, { ok: !!architect.ok, architect, asset: packAsset(newId), parentId: id });
 }
 
 async function handleDeskRun(req, res, preBody) {
@@ -3195,10 +3418,15 @@ async function handleDeskRun(req, res, preBody) {
   }
   let architect = { ok: false, via: 'none' };
   try {
-    architect = await runPromptArchitect(id, request);
+    architect = await runPromptArchitect(id, request, { intent: 'plan' });
   } catch (e) {
     architect = { ok: false, via: 'error', error: e.message };
   }
+  try {
+    const capKey = captionKeyOf(channel);
+    const hasCap = (((dbState.docs[`assets/${id}`] || {}).sections || []).find((s) => s.key === capKey) || {}).value;
+    if (!hasCap) await runCaptionArchitect(id, { intent: 'refresh', channel });
+  } catch { /* caption is optional on plan */ }
   const mode = body.mode === 'plan' || body.render === 'none' ? 'plan' : 'build';
   try {
     CRM.recordEvent(dbState, {
@@ -3683,12 +3911,43 @@ const server = http.createServer(async (req, res) => {
       const architectRoute = pathname.match(/^\/api\/assets\/([^/]+)\/architect$/);
       if (architectRoute && method === 'POST') {
         const id = architectRoute[1];
+        const doc = dbState.docs[`assets/${id}`];
+        if (!doc) return sendJson(res, 404, { error: 'Asset not found', assetId: id });
+        const body = await readJsonBody(req);
+        const intent = String(body.intent || 'plan');
+        const keys = Array.isArray(body.keys) ? body.keys : (body.key ? [body.key] : []);
+        const keep = Array.isArray(body.keep) ? body.keep : [];
+        const another = body.another === true || intent === 'another';
+        const brief = String(body.instruction || body.request || doc.brief?.request || '').trim();
+        if (intent === 'caption') {
+          if (!brief && !doc.title) return sendJson(res, 400, { error: 'Write the brief first' });
+          const copy = await runCaptionArchitect(id, { intent: another ? 'another' : 'refresh', another, channel: body.channel || doc.channel });
+          return sendJson(res, 200, { ok: !!copy.ok, copy, asset: packAsset(id) });
+        }
+        const instruction = brief
+          ? (intent === 'plan' ? brief : buildArchitectInstruction(doc, { intent: another && !keys.length ? 'another' : (keys.length ? 'field' : (intent || 'refresh')), keys, keep, another, brief }))
+          : buildArchitectInstruction(doc, { intent: keys.length ? 'field' : 'refresh', keys, keep, another, brief: doc.title || '' });
+        if (!String(instruction || '').trim()) return sendJson(res, 400, { error: 'Write the brief first' });
+        const architect = await runPromptArchitect(id, instruction, {
+          intent: keys.length ? 'field' : (another ? 'another' : intent),
+          keys,
+          keep,
+          another,
+        });
+        if (intent === 'refresh' || intent === 'another') {
+          await runCaptionArchitect(id, { intent: another ? 'another' : 'refresh', another, channel: body.channel || doc.channel }).catch(() => {});
+        }
+        return sendJson(res, 200, { ok: !!architect.ok, architect, asset: packAsset(id) });
+      }
+      const takeRoute = pathname.match(/^\/api\/assets\/([^/]+)\/take$/);
+      if (takeRoute && method === 'POST') return await handleNewTake(req, res, takeRoute[1]);
+      const copyRoute = pathname.match(/^\/api\/assets\/([^/]+)\/copy$/);
+      if (copyRoute && method === 'POST') {
+        const id = copyRoute[1];
         if (!dbState.docs[`assets/${id}`]) return sendJson(res, 404, { error: 'Asset not found', assetId: id });
         const body = await readJsonBody(req);
-        const instruction = String(body.instruction || body.request || dbState.docs[`assets/${id}`].brief?.request || '').trim();
-        if (!instruction) return sendJson(res, 400, { error: 'Write the brief first' });
-        const architect = await runPromptArchitect(id, instruction);
-        return sendJson(res, 200, { ok: !!architect.ok, architect, asset: packAsset(id) });
+        const copy = await runCaptionArchitect(id, { intent: body.another ? 'another' : 'refresh', another: !!body.another, channel: body.channel });
+        return sendJson(res, 200, { ok: !!copy.ok, copy, asset: packAsset(id) });
       }
       const promptRoute = pathname.match(/^\/api\/assets\/([^/]+)\/prompt$/);
       if (promptRoute) return await handlePromptDirection(req, res, method, promptRoute[1]);
