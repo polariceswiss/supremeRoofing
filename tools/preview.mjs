@@ -87,6 +87,7 @@ const ENV_KEYS = [
   'HIGGSFIELD_API_KEY', 'HIGGSFIELD_API_URL',
   'RUNWAY_API_KEY',
   'SEEDANCE_API_KEY', 'SEEDANCE_API_URL',
+  'FAL_KEY', 'FAL_IMAGE_MODEL',
   'ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID',
   'PUBLISH_WEBHOOK_URL', 'CRM_WEBHOOK_URL', 'PROMPT_WEBHOOK_URL', 'ENGINE_WEBHOOK_URL', 'ORCHESTRATOR_WEBHOOK_URL', 'WEEK_WEBHOOK_URL', 'REVIEW_WEBHOOK_URL',
   'AUDITOR_WEBHOOK_URL', 'SIGHT_WEBHOOK_URL', 'DIRECTOR_WEBHOOK_URL', 'META_WEBHOOK_URL', 'ENGINE_VIA_N8N',
@@ -137,6 +138,33 @@ function bootstrapEnv() {
     const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
     if (m) process.env[m[1]] = m[2].trim().replace(/^['"]|['"]$/g, '');
   }
+  if (!process.env.FAL_KEY) {
+    const falTxt = join(process.env.USERPROFILE || '', 'OneDrive', 'Desktop', 'falai.txt');
+    if (existsSync(falTxt)) {
+      const raw = readFileSync(falTxt, 'utf8');
+      const cleaned = String(
+        (raw.match(/fal_sk_[A-Za-z0-9_:\-]+/) || [])[0]
+        || (raw.match(/^\s*FAL_KEY\s*=\s*(\S+)/im) || [])[1]
+        || '',
+      ).trim();
+      if (cleaned.startsWith('fal_sk_')) {
+        process.env.FAL_KEY = cleaned;
+        try {
+          const map = new Map();
+          for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+            const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+            if (m) map.set(m[1], m[2]);
+          }
+          map.set('FAL_KEY', cleaned);
+          if (!map.get('FAL_IMAGE_MODEL')) map.set('FAL_IMAGE_MODEL', 'fal-ai/flux/dev');
+          const lines = [];
+          for (const k of ENV_KEYS) lines.push(`${k}=${map.get(k) ?? process.env[k] ?? ''}`);
+          writeFileSync(envFile, lines.join('\n') + '\n', 'utf8');
+        } catch { /* keep process.env only */ }
+      }
+    }
+  }
+  if (!process.env.FAL_IMAGE_MODEL) process.env.FAL_IMAGE_MODEL = 'fal-ai/flux/dev';
 }
 bootstrapEnv();
 
@@ -931,6 +959,47 @@ function dimsForRatio(ratio = '4:5') {
   return [1080, 1350];
 }
 
+async function falGenerateImage(prompt, { width = 1080, height = 1350 } = {}) {
+  const key = String(process.env.FAL_KEY || '').trim();
+  if (!key) throw new Error('FAL_KEY is not connected. Put it in Desktop\\falai.txt or Connectors.');
+  const model = String(process.env.FAL_IMAGE_MODEL || 'fal-ai/flux/dev').trim().replace(/^\/+|\/+$/g, '');
+  const headers = { Authorization: `Key ${key}`, 'Content-Type': 'application/json' };
+  const submit = await fetch(`https://queue.fal.run/${model}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      prompt: String(prompt || '').slice(0, 2500),
+      image_size: { width, height },
+      num_images: 1,
+      enable_safety_checker: true,
+    }),
+    signal: AbortSignal.timeout(60000),
+  });
+  const queued = await submit.json().catch(() => ({}));
+  if (!submit.ok) throw new Error(queued.detail || queued.error || queued.message || `fal HTTP ${submit.status}`);
+  const statusUrl = queued.status_url || (queued.request_id ? `https://queue.fal.run/${model.split('/').slice(0, 2).join('/')}/requests/${queued.request_id}/status` : '');
+  const responseUrl = queued.response_url || (queued.request_id ? `https://queue.fal.run/${model.split('/').slice(0, 2).join('/')}/requests/${queued.request_id}` : '');
+  if (!statusUrl || !responseUrl) throw new Error('fal did not return a queue handle.');
+  let status = queued.status || 'IN_QUEUE';
+  for (let i = 0; i < 60 && status !== 'COMPLETED'; i += 1) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const st = await fetch(`${statusUrl}?logs=0`, { headers: { Authorization: `Key ${key}` }, signal: AbortSignal.timeout(30000) });
+    const body = await st.json().catch(() => ({}));
+    if (!st.ok) throw new Error(body.detail || body.error || `fal status HTTP ${st.status}`);
+    status = body.status || status;
+    if (status === 'FAILED' || status === 'CANCELLED') throw new Error(body.error || `fal ${status}`);
+  }
+  if (status !== 'COMPLETED') throw new Error('fal timed out waiting for the image.');
+  const done = await fetch(responseUrl, { headers: { Authorization: `Key ${key}` }, signal: AbortSignal.timeout(60000) });
+  const out = await done.json().catch(() => ({}));
+  if (!done.ok) throw new Error(out.detail || out.error || `fal result HTTP ${done.status}`);
+  const mediaUrl = out.images?.[0]?.url || out.image?.url || out.output?.[0] || out.url;
+  if (!mediaUrl) throw new Error('fal finished without an image URL.');
+  const dl = await fetch(mediaUrl, { signal: AbortSignal.timeout(120000) });
+  if (!dl.ok) throw new Error(`Could not download fal image (HTTP ${dl.status}).`);
+  return { buffer: Buffer.from(await dl.arrayBuffer()), mime: dl.headers.get('content-type') || 'image/png' };
+}
+
 async function handleMediaGenerate(req, res, body) {
   const provider = body.provider || 'photoreal_ai';
   const prompt = String(body.prompt || body.headline || 'Commercial flat TPO roof architectural photograph at dusk in Illinois, crisp membrane seams and flashing, no text, no people.');
@@ -950,7 +1019,14 @@ async function handleMediaGenerate(req, res, body) {
     }
   }
 
-  if (!rawPhoto && provider === 'openai_image') {
+  if (!rawPhoto && (provider === 'fal' || provider === 'fal_ai' || provider === 'falai')) {
+    try {
+      rawPhoto = await falGenerateImage(prompt, { width: W, height: H });
+      providerLabel = `fal.ai ${process.env.FAL_IMAGE_MODEL || 'flux'} + Brand Studio`;
+    } catch (e) {
+      return sendJson(res, 400, { error: e.message || 'fal.ai failed' });
+    }
+  } else if (!rawPhoto && provider === 'openai_image') {
     if (!process.env.OPENAI_API_KEY) return sendJson(res, 400, { error: 'OPENAI_API_KEY is not connected. Add it under Connectors, or use Photoreal AI + Brand Studio.' });
     const size = ratio === '16:9' ? '1792x1024' : ratio === '1:1' ? '1024x1024' : '1024x1792';
     const r = await fetch('https://api.openai.com/v1/images/generations', {
@@ -2502,6 +2578,7 @@ function getConfigSummary() {
     { id: 'anthropic', group: 'ai', name: 'Anthropic Claude', envKey: 'ANTHROPIC_API_KEY', connected: !!process.env.ANTHROPIC_API_KEY, masked: mask(process.env.ANTHROPIC_API_KEY), model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514', note: 'Long-form editorial and independent critique.' },
     { id: 'perplexity', group: 'ai', name: 'Perplexity Sonar (web research)', envKey: 'PERPLEXITY_API_KEY', connected: !!process.env.PERPLEXITY_API_KEY, masked: mask(process.env.PERPLEXITY_API_KEY), model: 'sonar', note: 'Cited live research for Illinois commercial roofs.' },
     { id: 'photoreal_ai', group: 'media', name: 'Photoreal roof + SR compositor (PNG)', envKey: '', connected: true, builtIn: true, masked: 'Ready · 1080×1350 / 9:16', note: 'Built-in architectural stills with the official SR overlay. No extra key.' },
+    { id: 'fal', group: 'media', name: 'fal.ai FLUX (PNG)', envKey: 'FAL_KEY', extraKey: 'FAL_IMAGE_MODEL', connected: !!process.env.FAL_KEY, masked: mask(process.env.FAL_KEY), extraMasked: process.env.FAL_IMAGE_MODEL || 'fal-ai/flux/dev', model: process.env.FAL_IMAGE_MODEL || 'fal-ai/flux/dev', note: 'Reads Desktop\\falai.txt on boot. FLUX stills, then SR brand overlay.' },
     { id: 'ffmpeg_reel', group: 'media', name: 'Studio reel engine (MP4 + voice)', envKey: '', connected: !!FFMPEG_BIN, builtIn: true, masked: FFMPEG_BIN ? 'FFmpeg H.264 + studio TTS · ready' : 'FFmpeg not found', note: 'Vertical MP4 reels with camera move, three beats, and spoken voice.' },
     { id: 'higgsfield', group: 'media', name: 'Higgsfield video / visual', envKey: 'HIGGSFIELD_API_KEY', extraKey: 'HIGGSFIELD_API_URL', connected: !!process.env.HIGGSFIELD_API_KEY, masked: mask(process.env.HIGGSFIELD_API_KEY), extraMasked: mask(process.env.HIGGSFIELD_API_URL), note: 'External cinematic video for Reels and TikTok.' },
     { id: 'runway', group: 'media', name: 'Runway Gen-4 image & video', envKey: 'RUNWAY_API_KEY', connected: !!process.env.RUNWAY_API_KEY, masked: mask(process.env.RUNWAY_API_KEY), note: 'Aerial and hyperreal Gen-4 frames.' },
@@ -2644,6 +2721,19 @@ async function handleTestProvider(req, res, body) {
         body: JSON.stringify({ event: 'supreme_roofing.ping', at: new Date().toISOString() }),
       });
       return sendJson(res, 200, { ok: r.ok, latencyMs: Date.now() - t0, detail: `Webhook HTTP ${r.status} in ${Date.now() - t0}ms` });
+    }
+    if (p === 'fal' || p === 'fal_ai' || p === 'falai') {
+      if (!process.env.FAL_KEY) return sendJson(res, 400, { error: 'FAL_KEY is empty. Put it in Desktop\\falai.txt or paste under Connectors.' });
+      const model = String(process.env.FAL_IMAGE_MODEL || 'fal-ai/flux/dev').trim();
+      const r = await fetch(`https://queue.fal.run/${model}`, {
+        method: 'POST',
+        headers: { Authorization: `Key ${process.env.FAL_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: 'commercial flat TPO roof, Illinois, no text, no people', image_size: { width: 512, height: 640 }, num_images: 1 }),
+        signal: AbortSignal.timeout(45000),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return sendJson(res, 400, { error: d.detail || d.error || d.message || `fal HTTP ${r.status}` });
+      return sendJson(res, 200, { ok: true, latencyMs: Date.now() - t0, detail: `fal.ai accepted ${model} (request ${d.request_id || 'queued'}) in ${Date.now() - t0}ms` });
     }
     if (['higgsfield', 'runway', 'seedance', 'elevenlabs', 'instagram', 'tiktok', 'youtube_insights', 'instagram_insights'].includes(p)) {
       const keys = {
