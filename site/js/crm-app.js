@@ -8,6 +8,22 @@ const toast = (msg) => {
   if (msg) setTimeout(() => { if (el.textContent === msg) el.hidden = true; }, 4200);
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const enCopy = (s) => String(s ?? '')
+  .replace(/^Tarea cerrada:/i, 'Task closed:')
+  .replace(/^Tarea hecha:/i, 'Task closed:')
+  .replace(/^Contacto creado:/i, 'Contact created:')
+  .replace(/^Llamada:/i, 'Call:')
+  .replace(/^Construir:/i, 'Build:')
+  .replace(/^Orquestador:/i, 'Floor chief:')
+  .replace(/^Cita creada:/i, 'Appointment created:')
+  .replace(/^Inspección marcada hecha/i, 'Inspection marked done')
+  .replace(/^Inspección completed/i, 'Inspection completed')
+  .replace(/Siguiente hilo: photo report/i, 'Next: photo report')
+  .replace(/^Marcado do-not-contact/i, 'Marked do-not-contact')
+  .replace(/^DNC levantado/i, 'DNC cleared')
+  .replace(/^DNC quitado/i, 'DNC cleared')
+  .replace(/\bOutcome: yes_inspection\b/g, 'Outcome: Yes — inspection')
+  .replace(/\byes_inspection\b/g, 'Yes — inspection');
 const api = async (path, opts = {}) => {
   const r = await fetch(path, {
     headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
@@ -78,7 +94,7 @@ function route() {
   }
   document.body.dataset.view = state.view === 'marketing' ? 'marketing' : state.view;
   document.querySelectorAll('#nav a, .sb-foot').forEach((a) => a.classList.toggle('on', a.dataset.view === state.view || (a.dataset.view === 'connectors' && state.view === 'settings')));
-  $('pageTitle').textContent = (state.view === 'marketing' && state.id === 'queue') ? 'Posting queue' : (state.view === 'automation' ? 'Marketing minds' : (TITLES[state.view] || 'Supreme Roofing'));
+  $('pageTitle').textContent = (state.view === 'marketing' && state.id === 'queue') ? 'Posting queue' : (TITLES[state.view] || 'Supreme Roofing');
   render().catch((e) => { $('main').innerHTML = `<p class="empty">${esc(e.message)}</p>`; toast(e.message); });
 }
 
@@ -205,8 +221,8 @@ function weekHtml(week, pickId, lookup = {}) {
   return `<div class="wk">
     <header class="wk-head">
       <div>
-        <div class="st-kicker">Week desk · America/Chicago</div>
-        <h3>Scripts for the week</h3>
+        <div class="st-kicker">Week · America/Chicago</div>
+        <h3>This week</h3>
       </div>
       <p class="wk-meta"><b>${count}</b> ${count === 1 ? 'piece' : 'pieces'} · ${esc(range)}</p>
     </header>
@@ -371,7 +387,7 @@ async function viewDashboard() {
     </div>
     <div class="card" style="margin-top:12px">
       <h2>Live spine</h2>
-      ${(d.activity || []).map((a) => `<div class="row ${a.contactId ? 'go' : ''}" data-cid="${esc(a.contactId || '')}"><span>${esc(a.text)}</span><small>${fmtWhen(a.at)} · ${esc(a.contact?.name || a.kind)}</small></div>`).join('') || '<p class="empty">No events yet</p>'}
+      ${(d.activity || []).map((a) => `<div class="row ${a.contactId ? 'go' : ''}" data-cid="${esc(a.contactId || '')}"><span>${esc(enCopy(a.text))}</span><small>${fmtWhen(a.at)} · ${esc(a.contact?.name || a.kind)}</small></div>`).join('') || '<p class="empty">No events yet</p>'}
     </div>`;
   $('main').querySelectorAll('[data-cid]').forEach((el) => {
     el.onclick = (e) => {
@@ -406,7 +422,7 @@ async function viewContacts() {
         <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Property</th><th>Tags</th><th>Stage</th></tr></thead>
         <tbody>
           ${data.contacts.map((c) => `<tr data-id="${esc(c.id)}">
-            <td><b>${esc(c.name)}</b>${c.dnc ? ' <span class="badge-dnc">DND</span>' : ''}<br><small>${esc(c.company || '')}</small></td>
+            <td><b>${esc(c.name)}</b>${c.dnc ? ' <span class="badge-dnc">DNC</span>' : ''}<br><small>${esc(c.company || '')}</small></td>
             <td>${esc(c.phone)}</td><td>${esc(c.email)}</td>
             <td>${esc(c.address || '')}<br><small>${esc(c.city || '')}</small></td>
             <td>${tags(c)}</td>
@@ -432,9 +448,9 @@ async function viewContact(id) {
   $('pageTitle').textContent = c.name;
   const line = (data.timeline || []).map((m) => {
     if (m.kind === 'message') {
-      return `<div class="bubble ${m.direction === 'in' ? 'in' : 'out'}">${esc(m.text)}<span class="meta">${esc(m.channel)} · ${fmtWhen(m.at)} · ${esc(m.status || '')}</span></div>`;
+      return `<div class="bubble ${m.direction === 'in' ? 'in' : 'out'}">${esc(enCopy(m.text))}<span class="meta">${esc(m.channel)} · ${fmtWhen(m.at)} · ${esc(m.status || '')}</span></div>`;
     }
-    return `<div class="tick"><b>${esc(m.kind)}</b> ${esc(m.text)}<span>${fmtWhen(m.at)}</span></div>`;
+    return `<div class="tick"><b>${esc(m.kind)}</b> ${esc(enCopy(m.text))}<span>${fmtWhen(m.at)}</span></div>`;
   }).join('') || '<p class="empty">No timeline yet.</p>';
   const next = { booked: 'inspected', inspected: 'report', report: 'quoted', quoted: 'won' }[stage];
   const nextLabel = { inspected: 'Inspection done', report: 'Report sent', quoted: 'Mark quoted', won: 'Mark won' }[next];
@@ -461,7 +477,7 @@ async function viewContact(id) {
           <p class="warn">SMS/email are logged. Nothing leaves this machine until Twilio/Gmail is connected.</p>
           <div class="composer">
             <select id="ch"><option value="sms">SMS</option><option value="email">Email</option><option value="note">Note</option></select>
-            <textarea id="msgBody" rows="2" placeholder="${c.dnc ? 'Bloqueado por DNC' : 'Escribe un mensaje para el expediente'}" ${c.dnc ? 'disabled' : ''}></textarea>
+            <textarea id="msgBody" rows="2" placeholder="${c.dnc ? 'Blocked by DNC' : 'Log a note on this record'}" ${c.dnc ? 'disabled' : ''}></textarea>
             <button class="btn primary" id="sendMsg" ${c.dnc ? 'disabled' : ''}>Log</button>
           </div></div>` : ''}
         ${tab === 'opps' ? listBlock(c.opportunities, (o) => `<div class="row"><span>${esc(o.name)}<br><small>${esc(o.stage)}</small></span><small>${esc(o.service)}</small></div>`) : ''}
@@ -521,7 +537,7 @@ async function viewContact(id) {
   };
   $('btnDnc').onclick = async () => {
     await api(`/api/crm/contacts/${encodeURIComponent(id)}/dnc`, { method: 'POST', body: { on: !c.dnc, note: 'Desde el contacto' } });
-    toast(c.dnc ? 'DNC quitado' : 'Marcado do-not-contact');
+    toast(c.dnc ? 'DNC cleared' : 'Marked do-not-contact');
     viewContact(id);
   };
   const send = $('sendMsg');
@@ -657,7 +673,7 @@ function callSheet(c) {
   openModal(`
     <h2>Call sheet · ${esc(c.name)}</h2>
     <p class="muted">${esc(c.phone)} · ${esc(c.address || '')}, ${esc(c.city || '')}</p>
-    <p class="muted">Un outcome por llamada. yes_inspection exige acceso o ventana.</p>
+    <p class="muted">One outcome per call. Yes — inspection needs access or a window.</p>
     <div class="fields" style="margin:12px 0">
       <div class="field"><label>Note / access</label><textarea id="callNote" rows="3" placeholder="Hatch, site contact, hours to avoid"></textarea></div>
       <div class="field"><label>Inspection / callback time (Chicago)</label><input id="callWhen" type="datetime-local"></div>
@@ -676,7 +692,7 @@ function callSheet(c) {
       try {
         await api(`/api/crm/contacts/${encodeURIComponent(c.id)}/call`, { method: 'POST', body });
         closeModal();
-        toast('Outcome: ' + btn.dataset.out);
+        toast('Outcome: ' + (outcomes.find((o) => o.id === btn.dataset.out)?.label || btn.dataset.out));
         if (state.view === 'contacts' && state.id) viewContact(c.id);
         else location.hash = '#/contacts/' + c.id;
       } catch (e) { toast(e.message); }
@@ -722,23 +738,23 @@ async function viewConversations() {
     <div class="layout">
       <div class="inbox">
         ${data.conversations.map((cv) => `<button type="button" class="th ${cv.id === pick ? 'on' : ''}" data-cv="${esc(cv.id)}">
-          <b>${esc(cv.contact?.name || '—')}</b>${cv.contact?.dnc ? ' · DND' : ''}<br>
-          <small>${esc(cv.lastPreview || '')}</small>
+          <b>${esc(cv.contact?.name || '—')}</b>${cv.contact?.dnc ? ' · DNC' : ''}<br>
+          <small>${esc(enCopy(cv.lastPreview || ''))}</small>
         </button>`).join('') || '<p class="empty">No threads</p>'}
       </div>
       ${thread.conversation ? `<div class="thread">
         <div class="thread-head">
-          <button class="btn" id="openRec">Record</button>
+          <button class="btn" id="openRec">Open contact</button>
           <button class="btn" id="thCall" ${c?.dnc ? 'disabled' : ''}>Call sheet</button>
         </div>
-        <div class="msgs">${(thread.messages || []).map((m) => `<div class="bubble ${m.direction === 'in' ? 'in' : 'out'}">${esc(m.body)}<span class="meta">${esc(m.channel)} · ${fmtWhen(m.at)} · ${esc(m.status)}</span></div>`).join('') || '<p class="empty">Empty thread — log the first note.</p>'}</div>
+        <div class="msgs">${(thread.messages || []).map((m) => `<div class="bubble ${m.direction === 'in' ? 'in' : 'out'}">${esc(enCopy(m.body))}<span class="meta">${esc(m.channel)} · ${fmtWhen(m.at)} · ${esc(m.status)}</span></div>`).join('') || '<p class="empty">Empty thread — log the first note.</p>'}</div>
         <p class="warn">${c?.dnc ? 'DNC: outbound is blocked.' : 'Log only — no live SMS/email send.'}</p>
         <div class="composer">
           <select id="ch"><option value="sms">SMS</option><option value="email">Email</option><option value="note">Note</option></select>
-          <textarea id="msgBody" ${c?.dnc ? 'disabled' : ''}></textarea>
+          <textarea id="msgBody" placeholder="${c?.dnc ? 'Blocked by DNC' : 'Log a note on this thread'}" ${c?.dnc ? 'disabled' : ''}></textarea>
           <button class="btn primary" id="sendMsg" ${c?.dnc ? 'disabled' : ''}>Log</button>
         </div>
-      </div>` : '<p class="empty">Elige un hilo</p>'}
+      </div>` : '<p class="empty">Pick a thread</p>'}
     </div>`;
   $('main').querySelectorAll('[data-cv]').forEach((b) => b.onclick = () => { state.id = b.dataset.cv; location.hash = '#/conversations/' + b.dataset.cv; });
   const rec = $('openRec');
@@ -917,7 +933,7 @@ function promptFieldsHtml(dir, empty = false) {
   const filled = PROMPT_FIELDS.filter((f) => !empty && (byKey[f.key]?.custom || byKey[f.key]?.value)).length;
   const head = `<p class="st-filled">${empty ? 'Empty. They fill when you run Plan.' : `${filled} of ${PROMPT_FIELDS.length} fields written`}</p>`;
   return head + PROMPT_GROUPS.map(([gid, _es, en]) => `
-    <details class="st-prompt" open>
+    <details class="st-prompt" ${empty ? '' : 'open'}>
       <summary>${esc(en)}</summary>
       ${PROMPT_FIELDS.filter((f) => f.group === gid).map((f) => {
         const row = byKey[f.key] || {};
@@ -1115,8 +1131,8 @@ async function viewMarketing() {
     </div>` : '';
   const workHtml = `
     <div class="st-composer">
-      ${!sel ? `<p class="st-sub">${(eco.how || []).map((h) => `<b>${esc(h.step)}</b>`).join(' · ') || 'Plan · Build · Approve · Queue · Automate'}</p>
-        <p class="st-note">Approve pieces, then Automate installs the n8n team and lines up the week. Nothing live-posts until you turn the queue on.</p>` : ''}
+      ${!sel ? `<p class="st-sub">${(eco.how || []).map((h) => `<b>${esc(h.step === 'Automate' ? 'Install minds' : h.step)}</b>`).join(' · ') || 'Plan · Build · Approve · Posting queue'}</p>
+        <p class="st-note">Approve a piece, add it to the posting queue, then turn the queue on when you want live posts. Install minds only puts the n8n team on this book.</p>` : ''}
       ${recutBanner}
       <div class="st-kicker">${sel?.recut ? 'Recut' : planned ? 'Plan ready' : built ? 'Rebuild' : 'New piece'}</div>
       <h2>${sel ? (sel.recut ? 'Rebuild with reviewer notes' : built ? 'Rebuild this piece' : 'Finish the plan') : 'What do you want to make?'}</h2>
@@ -1127,14 +1143,14 @@ async function viewMarketing() {
   $('main').innerHTML = `
     <div class="studio ${rails.q ? '' : 'q-off'} ${rails.d ? '' : 'd-off'}">
       <aside class="st-queue">
-        <div class="st-kicker">Queue</div>
-        <h2>Live pieces</h2>
-        <p class="st-sub">IG · TT · YT · n8n Prompt Architect</p>
-        <button class="btn primary" id="btnNewPrompt">New prompt</button>
+        <div class="st-kicker">Library</div>
+        <h2>Pieces</h2>
+        <p class="st-sub">Instagram · TikTok · YouTube</p>
+        <button class="btn primary" id="btnNewPrompt">New piece</button>
         <button class="btn ghost" id="btnQueue">Posting queue</button>
-        <button class="btn ghost" id="btnAutomate">Automate</button>
+        <button class="btn ghost" id="btnAutomate">Install minds</button>
         ${ecoPillsHtml(eco)}
-        <p class="st-note">Plan → Build → Approve → Queue → Automate. n8n holds the minds. Studio holds the book.</p>
+        <p class="st-note">Plan → Build → Approve → Posting queue. Install minds puts the n8n team on this book. Nothing live-posts until you turn the queue on.</p>
         ${items.map((a) => `
           <button type="button" class="st-item ${a.id === sel?.id ? 'on' : ''}" data-pick="${esc(a.id)}">
             <span class="st-thumb">${thumbHtml(a)}</span>
@@ -1147,7 +1163,7 @@ async function viewMarketing() {
         ${workHtml}
       </section>
       <aside class="st-dock">
-        <div class="st-kicker">${planned ? 'Plan · 14 fields' : sel ? 'Direction 14D' : '14 fields · fill on Plan'}</div>
+        <div class="st-kicker">${planned ? 'Plan · 14 fields' : sel ? '14 fields' : '14 fields · fill on Plan'}</div>
         ${promptFieldsHtml(dir, !sel)}
         ${enginePrompt ? `<details class="st-prompt"><summary>Prompt that makes the photo</summary><pre class="st-engine">${esc(enginePrompt)}</pre></details>` : ''}
         ${sel ? `
@@ -1282,7 +1298,7 @@ async function viewPostingQueue() {
         <h2>Ready</h2>
         <p class="st-sub">${counts.ready || 0} can join the line · ${counts.discarded || 0} discarded</p>
         <button class="btn primary" id="btnAddAll" ${ready.length ? '' : 'disabled'}>Add all approved</button>
-        <button class="btn ghost" id="btnAutomate">Automate</button>
+        <button class="btn ghost" id="btnAutomate">Install minds</button>
         <button class="btn ghost" id="btnBackMkt">Back to pieces</button>
         ${ecoPillsHtml(eco)}
         ${ready.map((a) => `
@@ -1663,7 +1679,7 @@ async function viewReporting() {
     <div class="grid-2">
       <div class="card">
         <h2>Spine events</h2>
-        ${(d.activity || []).map((a) => `<div class="row ${a.contactId ? 'go' : ''}" data-cid="${esc(a.contactId || '')}"><span>${esc(a.text)}</span><small>${fmtWhen(a.at)}</small></div>`).join('') || '<p class="empty">No events</p>'}
+        ${(d.activity || []).map((a) => `<div class="row ${a.contactId ? 'go' : ''}" data-cid="${esc(a.contactId || '')}"><span>${esc(enCopy(a.text))}</span><small>${fmtWhen(a.at)}</small></div>`).join('') || '<p class="empty">No events</p>'}
       </div>
       <div class="card">
         <h2>n8n runs</h2>
@@ -2043,7 +2059,7 @@ async function boot() {
     if (q.length < 2) { box.hidden = true; return; }
     const res = await api('/api/crm/search?q=' + encodeURIComponent(q));
     box.hidden = false;
-    box.innerHTML = (res.contacts || []).map((c) => `<button type="button" data-id="${esc(c.id)}">${esc(c.name)}<br><small>${esc(c.phone || c.city || '')}</small></button>`).join('') || '<p class="empty">Nada</p>';
+    box.innerHTML = (res.contacts || []).map((c) => `<button type="button" data-id="${esc(c.id)}">${esc(c.name)}<br><small>${esc(c.phone || c.city || '')}</small></button>`).join('') || '<p class="empty">No matches</p>';
     box.querySelectorAll('button').forEach((b) => b.onclick = () => { box.hidden = true; location.hash = '#/contacts/' + b.dataset.id; });
   });
   window.addEventListener('hashchange', route);

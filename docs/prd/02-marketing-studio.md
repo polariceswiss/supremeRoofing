@@ -49,7 +49,7 @@ Reporting → **Rebuild with these notes** (when the Network reviewer left issue
 
 ## Week
 
-An empty composer shows **Scripts for the week** (Mon–Sun Chicago) from `GET /api/ecosystem`. This is not a Google calendar: it is the book’s board.
+An empty composer shows **This week** (Mon–Sun Chicago) from `GET /api/ecosystem`. This is the posting board, not setter scripts and not a Google calendar.
 
 ## Pills
 
@@ -57,7 +57,7 @@ n8n · DeepSeek · Publish router · Memory · Database · MCP. Teal = connected
 
 ## Piece-queue buttons
 
-New prompt · Posting queue · Automate.
+New piece · Posting queue · Install minds.
 
 ## Governance
 

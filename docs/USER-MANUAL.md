@@ -5,7 +5,7 @@ The app is in English. This manual names buttons as they appear on screen.
 Date: December 20, 2026.
 
 Always open: http://127.0.0.1:9920/  
-If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=25` to the URL.
+If you do not see changes, hard refresh (`Ctrl+F5`) or add `?v=26` to the URL.
 
 ---
 
@@ -56,7 +56,7 @@ If n8n is down you can still Plan/Build locally; there will be no live publish a
 
 ## 4. Create a piece (Marketing)
 
-1. **New prompt**.
+1. **New piece**.
 2. Choose **Plan** (fields, no art) or **Build** (art).
 3. Channel: Instagram / TikTok / YouTube.
 4. Brief in English or whatever you use; the engine writes the 14 fields in English.
@@ -66,7 +66,7 @@ If n8n is down you can still Plan/Build locally; there will be no live publish a
 
 The 14 fields live on the right. Plan fills them. Build uses them. They are not the approved caption.
 
-**Scripts for the week** (top, empty composer) is the Mon–Sun board. The pills under Automate show what is connected (teal = on).
+**This week** (top, empty composer) is the Mon–Sun posting board. The pills show what is connected (teal = on). **Install minds** puts the n8n team on this book; it does not turn the queue on.
 
 ---
 

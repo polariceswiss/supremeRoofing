@@ -45,7 +45,7 @@ test('CRM-04 callback without a time is refused', () => {
   const d = db();
   ensureSeed(d);
   const alex = crm.list(d, crm.PREFIX.contact).find((c) => c.firstName === 'Alex');
-  assert.throws(() => crm.logCall(d, alex.id, { outcome: 'callback' }), /hora/i);
+  assert.throws(() => crm.logCall(d, alex.id, { outcome: 'callback' }), /time they gave/i);
 });
 
 test('CRM-05 web form creates contact + booked inspection', () => {

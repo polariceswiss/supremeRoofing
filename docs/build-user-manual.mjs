@@ -100,14 +100,14 @@ const children = [
   ),
 
   h('4. Create a piece (Marketing)', HeadingLevel.HEADING_1),
-  bullet('New prompt.'),
+  bullet('New piece.'),
   bullet('Choose Plan (fields, no art) or Build (art).'),
   bullet('Channel: Instagram / TikTok / YouTube.'),
   bullet('Brief. The engine writes the 14 fields in English.'),
   bullet('Optional: Jobsite reference (real roof photo).'),
   bullet('PNG still or MP4 reel. Run plan or Build piece.'),
   p('The 14 fields live on the right. Plan fills them. Build uses them. They are not the approved caption.'),
-  p('Scripts for the week (empty composer) is the Mon-Sun board. Pills under Automate show what is connected (teal = on).'),
+  p('This week (empty composer) is the Mon-Sun posting board. Pills show what is connected (teal = on). Install minds puts the n8n team on this book; it does not turn the queue on.'),
 
   h('5. Approve, Discard, publish now', HeadingLevel.HEADING_1),
   table(

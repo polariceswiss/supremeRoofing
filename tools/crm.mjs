@@ -134,22 +134,22 @@ const NEXT_STAGE = {
 
 export function advancePipeline(db, contactId, to, note) {
   const contact = get(db, PREFIX.contact, contactId);
-  if (!contact) throw Object.assign(new Error('Contacto no existe'), { status: 404 });
+  if (!contact) throw Object.assign(new Error('Contact does not exist'), { status: 404 });
   const opp = opportunityForContact(db, contactId);
-  if (!opp) throw Object.assign(new Error('Sin oportunidad abierta'), { status: 409 });
+  if (!opp) throw Object.assign(new Error('No open opportunity'), { status: 409 });
   const target = String(to || NEXT_STAGE[opp.stage] || '');
-  if (!STAGES.some((s) => s.id === target)) throw Object.assign(new Error('Etapa inválida'), { status: 400 });
+  if (!STAGES.some((s) => s.id === target)) throw Object.assign(new Error('Invalid stage'), { status: 400 });
   if (target === 'inspected' && !['booked', 'inspected'].includes(opp.stage)) {
-    throw Object.assign(new Error('Inspección hecha solo después de booked. Completa la cita.'), { status: 409 });
+    throw Object.assign(new Error('Mark inspected only after booked. Complete the appointment.'), { status: 409 });
   }
   if (target === 'report' && !['inspected', 'report'].includes(opp.stage)) {
-    throw Object.assign(new Error('El reporte sale después de inspeccionar.'), { status: 409 });
+    throw Object.assign(new Error('The report goes out after inspect.'), { status: 409 });
   }
   if (target === 'quoted' && !['report', 'quoted', 'inspected'].includes(opp.stage)) {
-    throw Object.assign(new Error('Quoted después del reporte. No hay precio en el libro.'), { status: 409 });
+    throw Object.assign(new Error('Quoted after the report. No price in the book.'), { status: 409 });
   }
   if (target === 'won' && opp.stage !== 'quoted' && opp.stage !== 'won') {
-    throw Object.assign(new Error('Won es conteo, no dinero. Pasa por quoted.'), { status: 409 });
+    throw Object.assign(new Error('Won is a count, not money. Pass through quoted.'), { status: 409 });
   }
   if (target === 'lost') {
     setStage(db, opp, 'lost', note || 'lost');
@@ -161,7 +161,7 @@ export function advancePipeline(db, contactId, to, note) {
     put(db, PREFIX.contact, contact);
     appendMessage(db, {
       contactId, channel: 'note', direction: 'out',
-      body: 'Photo report marked sent. No se inventa el PDF ni un dollar amount.',
+      body: 'Photo report marked sent. No PDF or dollar amount is invented.',
       status: 'logged', by: 'u_inspector',
     });
     const open = list(db, PREFIX.task).find((t) => t.contactId === contactId && t.status !== 'done' && /report/i.test(t.title));
@@ -174,14 +174,14 @@ export function advancePipeline(db, contactId, to, note) {
   if (target === 'quoted') {
     appendMessage(db, {
       contactId, channel: 'note', direction: 'out',
-      body: 'Quoted. Sin precio en el expediente: el número vive fuera de este libro.',
+      body: 'Quoted. No price on the record: the number lives outside this book.',
       status: 'logged', by: 'u_polar',
     });
   }
   if (target === 'won') {
     appendMessage(db, {
       contactId, channel: 'note', direction: 'out',
-      body: 'Won (count only). No revenue inventado.',
+      body: 'Won (count only). No revenue invented.',
       status: 'logged', by: 'u_polar',
     });
   }
@@ -190,7 +190,7 @@ export function advancePipeline(db, contactId, to, note) {
 
 export function completeTask(db, id) {
   const t = get(db, PREFIX.task, id);
-  if (!t) throw Object.assign(new Error('Tarea no existe'), { status: 404 });
+  if (!t) throw Object.assign(new Error('Task does not exist'), { status: 404 });
   if (t.status === 'done') return t;
   t.status = 'done';
   t.doneAt = iso();
@@ -204,11 +204,11 @@ export function completeTask(db, id) {
   if (t.contactId) {
     appendMessage(db, {
       contactId: t.contactId, channel: 'note', direction: 'out',
-      body: 'Tarea cerrada: ' + t.title,
+      body: 'Task closed: ' + t.title,
       status: 'logged', by: 'u_polar',
     });
   }
-  act(db, { kind: 'task', contactId: t.contactId, opportunityId: t.opportunityId, text: 'Tarea hecha: ' + t.title });
+  act(db, { kind: 'task', contactId: t.contactId, opportunityId: t.opportunityId, text: 'Task closed: ' + t.title });
   return t;
 }
 
@@ -223,7 +223,7 @@ function latestReport(db, contactId) {
 
 function upsertReport(db, contactId, body = {}) {
   const contact = get(db, PREFIX.contact, contactId);
-  if (!contact) throw Object.assign(new Error('Contacto no existe'), { status: 404 });
+  if (!contact) throw Object.assign(new Error('Contact does not exist'), { status: 404 });
   const opp = opportunityForContact(db, contactId);
   const task = list(db, PREFIX.task).find((t) => t.contactId === contactId && t.status !== 'done' && /report/i.test(t.title));
   let rec = latestReport(db, contactId);
@@ -303,9 +303,9 @@ function conversationOf(db, contactId) {
 
 function appendMessage(db, { contactId, channel, direction, body, status, by }) {
   const contact = get(db, PREFIX.contact, contactId);
-  if (!contact) throw Object.assign(new Error('Contacto no existe'), { status: 404 });
+  if (!contact) throw Object.assign(new Error('Contact does not exist'), { status: 404 });
   if (contact.dnc && direction === 'out' && channel !== 'note' && channel !== 'call') {
-    throw Object.assign(new Error('Do-not-contact: no se puede escribir a este número.'), { status: 409, code: 'DNC' });
+    throw Object.assign(new Error('Do-not-contact: cannot write to this number.'), { status: 409, code: 'DNC' });
   }
   const conv = conversationOf(db, contactId);
   const msg = put(db, PREFIX.message, {
@@ -334,7 +334,7 @@ function opportunityForContact(db, contactId) {
 }
 
 function setStage(db, opp, stage, note) {
-  if (!STAGES.some((s) => s.id === stage)) throw Object.assign(new Error('Etapa inválida'), { status: 400 });
+  if (!STAGES.some((s) => s.id === stage)) throw Object.assign(new Error('Invalid stage'), { status: 400 });
   opp.stage = stage;
   opp.stageAt = iso();
   put(db, PREFIX.opportunity, opp);
@@ -630,7 +630,7 @@ export function ingestAsset(db, asset, extra = {}) {
     id: nid('tk'),
     contactId: contact.id,
     opportunityId: opp.id,
-    title: 'Abrir conversación: ' + (asset.title || 'pieza aprobada'),
+    title: 'Open conversation: ' + (asset.title || 'approved piece'),
     due: new Date(Date.now() + 86400000).toISOString(),
     status: 'open',
     assignedTo: 'u_setter',
@@ -653,7 +653,7 @@ function createContact(db, body) {
   if (phone) {
     const existing = findByPhone(db, phone);
     if (existing) {
-      if (existing.dnc) throw Object.assign(new Error('Ese número está en do-not-contact.'), { status: 409, code: 'DNC' });
+      if (existing.dnc) throw Object.assign(new Error('That number is on do-not-contact.'), { status: 409, code: 'DNC' });
       return existing;
     }
   }
@@ -693,13 +693,13 @@ function createContact(db, body) {
     });
   }
   conversationOf(db, rec.id);
-  act(db, { kind: 'contact', contactId: rec.id, text: 'Contacto creado: ' + fullName(rec) });
+  act(db, { kind: 'contact', contactId: rec.id, text: 'Contact created: ' + fullName(rec) });
   return rec;
 }
 
 function patchContact(db, id, body) {
   const rec = get(db, PREFIX.contact, id);
-  if (!rec) throw Object.assign(new Error('Contacto no existe'), { status: 404 });
+  if (!rec) throw Object.assign(new Error('Contact does not exist'), { status: 404 });
   const allow = ['firstName', 'lastName', 'title', 'role', 'company', 'email', 'phone', 'address', 'city', 'state', 'postal', 'assignedTo', 'source'];
   for (const k of allow) if (body[k] !== undefined) rec[k] = body[k];
   if (Array.isArray(body.tags)) rec.tags = body.tags;
@@ -709,7 +709,7 @@ function patchContact(db, id, body) {
 
 function setDnc(db, id, on, note) {
   const rec = get(db, PREFIX.contact, id);
-  if (!rec) throw Object.assign(new Error('Contacto no existe'), { status: 404 });
+  if (!rec) throw Object.assign(new Error('Contact does not exist'), { status: 404 });
   rec.dnc = on !== false;
   rec.dncAt = rec.dnc ? iso() : null;
   rec.dncNote = rec.dnc ? String(note || 'Do not contact') : '';
@@ -717,17 +717,17 @@ function setDnc(db, id, on, note) {
   put(db, PREFIX.contact, rec);
   const opp = opportunityForContact(db, rec.id);
   if (rec.dnc && opp) setStage(db, opp, 'lost', 'do_not_contact');
-  act(db, { kind: 'dnc', contactId: rec.id, text: rec.dnc ? 'Marcado do-not-contact' : 'DNC levantado' });
+  act(db, { kind: 'dnc', contactId: rec.id, text: rec.dnc ? 'Marked do-not-contact' : 'DNC cleared' });
   return rec;
 }
 
 function logCall(db, contactId, body) {
   const contact = get(db, PREFIX.contact, contactId);
-  if (!contact) throw Object.assign(new Error('Contacto no existe'), { status: 404 });
+  if (!contact) throw Object.assign(new Error('Contact does not exist'), { status: 404 });
   const outcome = CALL_OUTCOMES.find((o) => o.id === body.outcome);
-  if (!outcome) throw Object.assign(new Error('Outcome inválido. Usa: ' + CALL_OUTCOMES.map((o) => o.id).join(', ')), { status: 400 });
+  if (!outcome) throw Object.assign(new Error('Invalid outcome. Use: ' + CALL_OUTCOMES.map((o) => o.id).join(', ')), { status: 400 });
   if (contact.dnc && outcome.id !== 'do_not_contact') {
-    throw Object.assign(new Error('Este contacto está en do-not-contact. No se llama.'), { status: 409, code: 'DNC' });
+    throw Object.assign(new Error('This contact is on do-not-contact. Do not call.'), { status: 409, code: 'DNC' });
   }
   const note = String(body.note || '').trim();
   appendMessage(db, {
@@ -782,7 +782,7 @@ function logCall(db, contactId, body) {
     put(db, PREFIX.contact, contact);
   }
   if (outcome.id === 'callback') {
-    if (!body.callbackAt) throw Object.assign(new Error('Callback exige la hora que dieron.'), { status: 400 });
+    if (!body.callbackAt) throw Object.assign(new Error('Callback needs the time they gave.'), { status: 400 });
     task = put(db, PREFIX.task, {
       id: nid('tk'),
       contactId,
@@ -794,13 +794,13 @@ function logCall(db, contactId, body) {
       createdAt: iso(),
     });
   }
-  act(db, { kind: 'call', contactId, opportunityId: opp.id, text: `Llamada: ${outcome.id}` });
+  act(db, { kind: 'call', contactId, opportunityId: opp.id, text: `Call: ${outcome.label || outcome.id}` });
   return { contact: packContact(db, contact), opportunity: opp, appointment, task, outcome };
 }
 
 function completeAppointment(db, id, body) {
   const ap = get(db, PREFIX.appointment, id);
-  if (!ap) throw Object.assign(new Error('Cita no existe'), { status: 404 });
+  if (!ap) throw Object.assign(new Error('Appointment does not exist'), { status: 404 });
   ap.status = body.status === 'cancelled' || body.status === 'noshow' ? body.status : 'showed';
   ap.completedNote = String(body.note || '').slice(0, 2000);
   put(db, PREFIX.appointment, ap);
@@ -816,7 +816,7 @@ function completeAppointment(db, id, body) {
       contactId: ap.contactId,
       channel: 'note',
       direction: 'out',
-      body: `Inspección marcada hecha${ap.completedNote ? ': ' + ap.completedNote : ''}. Siguiente hilo: photo report.`,
+      body: `Inspection marked done${ap.completedNote ? ': ' + ap.completedNote : ''}. Next: photo report.`,
       status: 'logged',
       by: 'u_inspector',
     });
@@ -833,10 +833,10 @@ function completeAppointment(db, id, body) {
         createdAt: iso(),
       });
     }
-    act(db, { kind: 'inspection', contactId: ap.contactId, opportunityId: ap.opportunityId, text: 'Inspección completed → inspected' });
+    act(db, { kind: 'inspection', contactId: ap.contactId, opportunityId: ap.opportunityId, text: 'Inspection completed → inspected' });
   }
   if (ap.status === 'cancelled' || ap.status === 'noshow') {
-    act(db, { kind: 'appointment', contactId: ap.contactId, text: `Cita ${ap.status}` });
+    act(db, { kind: 'appointment', contactId: ap.contactId, text: `Appointment ${ap.status}` });
   }
   return ap;
 }
@@ -846,12 +846,12 @@ function bookForm(db, body) {
   const phone = String(body.phone || '').trim();
   const email = String(body.email || '').trim();
   const address = String(body.address || '').trim();
-  if (!name) throw Object.assign(new Error('Nombre obligatorio.'), { status: 400 });
-  if (!phone && !email) throw Object.assign(new Error('Email o teléfono, uno es obligatorio.'), { status: 400 });
-  if (!address) throw Object.assign(new Error('La inspección es de un techo: hace falta la dirección.'), { status: 400 });
+  if (!name) throw Object.assign(new Error('Name is required.'), { status: 400 });
+  if (!phone && !email) throw Object.assign(new Error('Email or phone is required.'), { status: 400 });
+  if (!address) throw Object.assign(new Error('Inspection is of a roof: address is required.'), { status: 400 });
   if (phone) {
     const existing = findByPhone(db, phone);
-    if (existing?.dnc) throw Object.assign(new Error('Este número está marcado do-not-contact. No se agenda.'), { status: 409, code: 'DNC' });
+    if (existing?.dnc) throw Object.assign(new Error('This number is marked do-not-contact. Do not book.'), { status: 409, code: 'DNC' });
   }
   const parts = name.split(/\s+/);
   const contact = createContact(db, {
@@ -870,7 +870,7 @@ function bookForm(db, body) {
   const start = body.start || nextBusinessSlot(10, 0).start;
   const call = logCall(db, contact.id, {
     outcome: 'yes_inspection',
-    note: body.access || 'Formulario web: inspección pedida.',
+    note: body.access || 'Web form: inspection requested.',
     windowKind: body.windowKind || 'flexible',
     accessNote: body.access || '',
     start,
@@ -960,7 +960,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     const oneC = rest.match(/^\/contacts\/([^/]+)$/);
     if (oneC && method === 'GET') {
       const rec = get(db, PREFIX.contact, oneC[1]);
-      if (!rec) return sendJson(res, 404, { error: 'Contacto no existe' });
+      if (!rec) return sendJson(res, 404, { error: 'Contact does not exist' });
       const conv = conversationOf(db, rec.id);
       saveNow();
       return ok({
@@ -993,8 +993,8 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     const revR = rest.match(/^\/contacts\/([^/]+)\/review-ask$/);
     if (revR && method === 'POST') {
       const rec = get(db, PREFIX.contact, revR[1]);
-      if (!rec) return sendJson(res, 404, { error: 'Contacto no existe' });
-      if (rec.dnc) return sendJson(res, 409, { error: 'Do-not-contact: no se pide reseña.', code: 'DNC' });
+      if (!rec) return sendJson(res, 404, { error: 'Contact does not exist' });
+      if (rec.dnc) return sendJson(res, 409, { error: 'Do-not-contact: do not ask for a review.', code: 'DNC' });
       rec.tags = Array.from(new Set([...(rec.tags || []), 'Review asked']));
       put(db, PREFIX.contact, rec);
       const task = put(db, PREFIX.task, {
@@ -1020,7 +1020,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     const reportGet = rest.match(/^\/contacts\/([^/]+)\/report$/);
     if (reportGet && method === 'GET') {
       const rec = get(db, PREFIX.contact, reportGet[1]);
-      if (!rec) return sendJson(res, 404, { error: 'Contacto no existe' });
+      if (!rec) return sendJson(res, 404, { error: 'Contact does not exist' });
       return ok({ report: latestReport(db, rec.id), contact: packContact(db, rec) });
     }
     if (reportGet && method === 'POST') {
@@ -1047,7 +1047,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     }
     if (rest === '/opportunities' && method === 'POST') {
       const contact = get(db, PREFIX.contact, body.contactId);
-      if (!contact) return sendJson(res, 404, { error: 'Contacto no existe' });
+      if (!contact) return sendJson(res, 404, { error: 'Contact does not exist' });
       const opp = put(db, PREFIX.opportunity, {
         id: nid('op'),
         contactId: contact.id,
@@ -1068,7 +1068,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     const oneO = rest.match(/^\/opportunities\/([^/]+)$/);
     if (oneO && (method === 'PATCH' || method === 'PUT')) {
       const opp = get(db, PREFIX.opportunity, oneO[1]);
-      if (!opp) return sendJson(res, 404, { error: 'Oportunidad no existe' });
+      if (!opp) return sendJson(res, 404, { error: 'Opportunity does not exist' });
       if (body.stage) setStage(db, opp, body.stage, body.note);
       if (body.name) opp.name = body.name;
       if (body.monetaryValue !== undefined) opp.monetaryValue = Number(body.monetaryValue) || 0;
@@ -1084,8 +1084,8 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     }
     if (rest === '/appointments' && method === 'POST') {
       const contact = get(db, PREFIX.contact, body.contactId);
-      if (!contact) return sendJson(res, 404, { error: 'Contacto no existe' });
-      if (contact.dnc) return sendJson(res, 409, { error: 'Do-not-contact: no se agenda.', code: 'DNC' });
+      if (!contact) return sendJson(res, 404, { error: 'Contact does not exist' });
+      if (contact.dnc) return sendJson(res, 409, { error: 'Do-not-contact: do not book.', code: 'DNC' });
       const slot = nextBusinessSlot(10, 0);
       const start = body.start || slot.start;
       const ap = put(db, PREFIX.appointment, {
@@ -1108,11 +1108,11 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
         contactId: contact.id,
         channel: 'note',
         direction: 'out',
-        body: `Cita ${ap.title} · ${ap.start}${ap.accessNote ? ' · ' + ap.accessNote : ''}`,
+        body: `Appointment ${ap.title} · ${ap.start}${ap.accessNote ? ' · ' + ap.accessNote : ''}`,
         status: 'logged',
         by: 'u_setter',
       });
-      act(db, { kind: 'appointment', contactId: contact.id, opportunityId: ap.opportunityId, text: 'Cita creada: ' + ap.title });
+      act(db, { kind: 'appointment', contactId: contact.id, opportunityId: ap.opportunityId, text: 'Appointment created: ' + ap.title });
       saveNow();
       return ok({ ok: true, appointment: ap });
     }
@@ -1125,7 +1125,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     const oneA = rest.match(/^\/appointments\/([^/]+)$/);
     if (oneA && (method === 'PATCH' || method === 'PUT')) {
       const ap = get(db, PREFIX.appointment, oneA[1]);
-      if (!ap) return sendJson(res, 404, { error: 'Cita no existe' });
+      if (!ap) return sendJson(res, 404, { error: 'Appointment does not exist' });
       if (body.start) ap.start = body.start;
       if (body.end) ap.end = body.end;
       if (body.status) ap.status = body.status;
@@ -1143,7 +1143,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     const oneCv = rest.match(/^\/conversations\/([^/]+)$/);
     if (oneCv && method === 'GET') {
       const cv = get(db, PREFIX.conversation, oneCv[1]);
-      if (!cv) return sendJson(res, 404, { error: 'Conversación no existe' });
+      if (!cv) return sendJson(res, 404, { error: 'Conversation does not exist' });
       cv.unread = 0;
       put(db, PREFIX.conversation, cv);
       saveNow();
@@ -1152,7 +1152,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     const msgR = rest.match(/^\/conversations\/([^/]+)\/messages$/);
     if (msgR && method === 'POST') {
       const cv = get(db, PREFIX.conversation, msgR[1]);
-      if (!cv) return sendJson(res, 404, { error: 'Conversación no existe' });
+      if (!cv) return sendJson(res, 404, { error: 'Conversation does not exist' });
       const out = appendMessage(db, {
         contactId: cv.contactId,
         channel: body.channel || 'sms',
@@ -1162,7 +1162,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
         by: body.by || 'u_polar',
       });
       saveNow();
-      return ok({ ok: true, ...out, warning: 'Registrado. No hay Twilio/Gmail de envío: esto no salió al teléfono.' });
+      return ok({ ok: true, ...out, warning: 'Logged. No Twilio/Gmail send: this did not leave the machine.' });
     }
 
     if (rest === '/tasks' && method === 'GET') return ok({ tasks: list(db, PREFIX.task).map((t) => ({ ...t, contact: packContact(db, get(db, PREFIX.contact, t.contactId)) })) });
@@ -1183,7 +1183,7 @@ export async function handleCrm({ req, res, pathname, method, urlObj, db, saveNo
     const oneT = rest.match(/^\/tasks\/([^/]+)$/);
     if (oneT && (method === 'PATCH' || method === 'PUT')) {
       const t = get(db, PREFIX.task, oneT[1]);
-      if (!t) return sendJson(res, 404, { error: 'Tarea no existe' });
+      if (!t) return sendJson(res, 404, { error: 'Task does not exist' });
       if (body.status) t.status = body.status;
       if (body.title) t.title = body.title;
       if (body.due) t.due = body.due;

@@ -137,7 +137,7 @@ export async function status() {
     const r = await fetch(`${base}/healthz`, { signal: AbortSignal.timeout(4000) });
     out.reachable = r.ok;
   } catch (e) {
-    out.error = `n8n no responde en ${base}`;
+    out.error = `n8n is not responding at ${base}`;
     return out;
   }
   if (!key) return out;

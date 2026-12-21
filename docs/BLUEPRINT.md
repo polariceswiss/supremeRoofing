@@ -60,7 +60,7 @@ The Automation iframe does not open `:5678` raw (Firefox blocks it with XFO). St
 - `index.html` — GHL shell (sidebar, toolbar, main).
 - `js/crm-app.js` — hash routes, CRM, Leads, Marketing, queue, minds.
 - `js/prompt-fields.js` — 14 fields (photo, layout, voice).
-- `css/ghl.css` — light CRM + dark Marketing/Automation.
+- `css/ghl.css` — one GHL chrome: light CRM, Marketing, Automation, and queue.
 - `book.html` — public `/book` form.
 
 UI language: English.

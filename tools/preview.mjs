@@ -2076,7 +2076,7 @@ async function ecosystemSnapshot() {
       { step: 'Build', detail: 'Composes PNG or MP4 from those fields.' },
       { step: 'Approve or discard', detail: 'Approved copy is hashed. Discarded pieces never post. Both land in memory.' },
       { step: 'Posting queue', detail: 'Line them up. Set the Chicago timer. Turn on. Studio posts through n8n.' },
-      { step: 'Automate', detail: 'Installs the eight marketing minds in n8n (tag supreme-roofing), including the network reviewer, and lays out the week.' },
+      { step: 'Install minds', detail: 'Installs the eight marketing minds in n8n (tag supreme-roofing), including the network reviewer, and lays out the week. Does not turn the queue on.' },
     ],
   };
 }
@@ -2340,7 +2340,7 @@ async function handleN8n(req, res, pathname, method, urlObj) {
   if (rest === '/prompt-run' && method === 'POST') return forward('PROMPT_WEBHOOK_URL', 'supreme-roofing-factory', 240000);
   if (rest === '/orchestrate' && method === 'POST') {
     try {
-      CRM.recordEvent(dbState, { kind: 'n8n', text: 'Orquestador: ' + String(body.request || '').slice(0, 180), href: '/#/automation' });
+      CRM.recordEvent(dbState, { kind: 'n8n', text: 'Floor chief: ' + String(body.request || '').slice(0, 180), href: '/#/automation' });
       saveDbNow();
     } catch { /* */ }
     return forward('ORCHESTRATOR_WEBHOOK_URL', 'supreme-roofing/orchestrate', 900000);
@@ -3184,7 +3184,7 @@ async function handleAssetRender(req, res, id) {
   const out = await callHandler(kind === 'mp4' ? handleVideoGenerate : handleMediaGenerate, payload);
   if (out.status >= 400) return sendJson(res, out.status, { ok: false, kind, assetId: id, error: out.json.error || 'Render failed' });
   try {
-    CRM.recordEvent(dbState, { kind: 'studio', text: 'Construir: ' + (doc.title || id), href: '/#/marketing/' + id });
+    CRM.recordEvent(dbState, { kind: 'studio', text: 'Build: ' + (doc.title || id), href: '/#/marketing/' + id });
     saveDbNow();
   } catch { /* */ }
   const fresh = dbState.docs[`assets/${id}`] || {};
@@ -3509,7 +3509,7 @@ function proxyN8n(req, res, pathname, urlObj) {
       });
     });
     p.on('error', (e) => {
-      if (!res.headersSent) sendJson(res, 502, { error: 'n8n no responde: ' + (e.message || e) });
+      if (!res.headersSent) sendJson(res, 502, { error: 'n8n is not responding: ' + (e.message || e) });
       else res.end();
     });
     if (targetPathSearch === firstPath) req.pipe(p);

@@ -51,7 +51,7 @@ Launch: `node tools/preview.mjs` from `studio`.
 | `site/js/crm-app.js` | Hash routes, Marketing, queue, minds |
 | `site/js/prompt-fields.js` | 14 fields |
 | `site/js/governance.js` | IL license / claim blocks |
-| `site/css/ghl.css` | Light CRM + dark Marketing |
+| `site/css/ghl.css` | One GHL chrome (light CRM + Marketing + Automation) |
 | `data/db.json` | The book |
 | `studio/.env` | Keys — never commit, never paste in chat |
 
