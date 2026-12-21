@@ -72,7 +72,7 @@ const NAV = [
 
 const TITLES = Object.fromEntries(NAV.concat([['settings', 'Connectors'], ['connectors', 'Connectors'], ['contact', 'Contact']]));
 
-const state = { view: 'dashboard', id: '', smart: 'all', tab: 'activity', assetId: '', wfId: '', mktCh: 'instagram', mktKind: 'png', mktMode: 'plan', mktProvider: 'photoreal_ai', fresh: false, prodReq: '', briefAssetId: '', refFileId: '', refUrl: '', refName: '' };
+const state = { view: 'dashboard', id: '', smart: 'all', tab: 'activity', assetId: '', wfId: '', n8nTab: 'editor', mktCh: 'instagram', mktKind: 'png', mktMode: 'plan', mktProvider: 'photoreal_ai', fresh: false, prodReq: '', briefAssetId: '', refFileId: '', refUrl: '', refName: '' };
 
 function route() {
   const raw = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/');
@@ -267,14 +267,34 @@ function weekHtml(week, pickId, lookup = {}) {
     </div>
   </div>`;
 }
-function pieceMediaHtml(sel) {
+function fieldVal(dir, key) {
+  const row = (dir?.fields || []).find((f) => f.key === key);
+  return String(row?.effective || row?.value || '').trim();
+}
+
+function layoutPreviewHtml(sel, dir) {
+  const headline = fieldVal(dir, 'headline') || sel.headline || sel.memorable || '';
+  const cta = fieldVal(dir, 'cta') || sel.cta || 'Free Commercial Roof Inspection & Photo Report';
+  const kicker = fieldVal(dir, 'kicker') || '';
+  if (!headline) {
+    return `<div class="st-slate"><b>Waiting on n8n</b><small>Run plan calls Prompt Architect. Then you will see the layout here.</small></div>`;
+  }
+  return `<div class="st-layout">
+    <span class="st-layout-tag">Layout preview · n8n fields · not the final roof photo</span>
+    ${kicker ? `<em>${esc(kicker)}</em>` : ''}
+    <b>${esc(headline)}</b>
+    <span class="st-layout-cta">${esc(cta)}</span>
+  </div>`;
+}
+
+function pieceMediaHtml(sel, dir) {
   if (!sel) return '';
   const vid = sel.videoUrl || '';
   const img = sel.imageUrl || '';
   const empty = !vid && !img;
   const media = vid
     ? `<video src="${esc(vid)}" poster="${esc(img)}" controls playsinline preload="metadata"></video>`
-    : (img ? `<img src="${esc(img)}" alt="">` : `<div class="st-slate"><b>No art yet</b><small>Switch to Build to compose the PNG or MP4.</small></div>`);
+    : (img ? `<img src="${esc(img)}" alt="">` : layoutPreviewHtml(sel, dir));
   const frame = (!empty && img && !vid)
     ? `<button type="button" class="st-phone can-zoom" id="btnZoom" aria-label="View full size">${media}</button>`
     : `<div class="st-phone">${media}</div>`;
@@ -284,8 +304,30 @@ function pieceMediaHtml(sel) {
       <em>${esc(chLabel(sel.channel))} · ${esc(statusLabel(sel.status))}</em>
       <h3>${esc(sel.title || 'Untitled')}</h3>
       ${sel.memorable || sel.headline ? `<p>${esc(sel.memorable || sel.headline)}</p>` : ''}
-      <small>${vid ? 'Video · play to see how it opens' : (img ? 'Still · tap the photo to see it full size' : 'Plan only · no media on this piece')}</small>
+      <small>${vid ? 'Video · play to see how it opens' : (img ? 'Still · tap the photo to see it full size' : 'Plan from n8n · Build composes the real roof')}</small>
+      ${empty ? `<div class="st-hero-ops">
+        <button type="button" class="btn primary" id="btnComposeHero">Build this design</button>
+        <button type="button" class="btn" id="btnTakeHero">Another design</button>
+      </div>` : ''}
     </div>
+  </div>`;
+}
+
+function thinkHtml(eco, sel) {
+  const arch = sel?.architect;
+  const via = arch?.via === 'n8n' ? 'n8n Prompt Architect wrote the 14 fields'
+    : arch?.via === 'engine' ? 'n8n missed · local engine filled the fields'
+      : arch?.via === 'n8n-miss' ? 'n8n Prompt Architect did not answer'
+        : 'Prompt Architect has not run yet';
+  const thoughts = (eco?.thinking || []).slice(0, 6);
+  const mine = (eco?.memory || []).filter((m) => !sel || m.assetId === sel.id).slice(0, 4);
+  return `<div class="st-think">
+    <div class="st-kicker">What the minds did</div>
+    <p><b>${esc(via)}</b>${arch?.at ? ` · ${esc(fmtWhen(arch.at))}` : ''}${arch?.summary ? `<br>${esc(arch.summary)}` : ''}</p>
+    ${sel?.approved && !sel?.discarded ? '<p>You approved this. It can enter the posting queue.</p>' : ''}
+    ${sel?.discarded ? '<p>You discarded this. It will not post.</p>' : ''}
+    ${thoughts.length ? `<ul>${thoughts.map((t) => `<li><code>${esc(t.by || 'n8n')}</code> ${esc(t.action)}${t.note ? ` — ${esc(String(t.note).slice(0, 140))}` : ''} <small>${esc(fmtWhen(t.at))}</small></li>`).join('')}</ul>` : '<p class="st-note">No n8n thoughts yet. Run plan calls Prompt Architect.</p>'}
+    ${mine.length ? `<div class="st-kicker">Approvals on this book</div><ul>${mine.map((m) => `<li>${esc(m.kind)} — ${esc(String(m.text || '').slice(0, 140))} <small>${esc(fmtWhen(m.at))}</small></li>`).join('')}</ul>` : ''}
   </div>`;
 }
 
@@ -1138,14 +1180,18 @@ function bindStudioRun(sel, kind) {
     go.textContent = mode === 'plan' ? 'Planning… filling 14 fields' : 'Building… composing art';
     try {
       if (sel && mode === 'plan') {
-        if (request) {
-          await saveCopy(sel, true).catch(() => {});
-          const out = await api(`/api/assets/${sel.id}/architect`, { method: 'POST', body: { instruction: request } });
-          toast(out.architect?.via === 'n8n' ? 'Plan ready · Prompt Architect (n8n)' : (out.architect?.via === 'engine' ? 'Plan ready · local engine (Prompt Architect did not answer)' : 'Plan saved · Prompt Architect did not write fields'));
-        } else {
-          await api(`/api/assets/${sel.id}/prompt`, { method: 'PATCH', body: { fields: collectPromptFields() } });
-          toast('Plan saved');
+        const instruction = request || sel.briefRequest || '';
+        if (!instruction) {
+          toast('Write the brief first');
+          $('prodReq')?.focus();
+          go.disabled = false;
+          go.textContent = idle;
+          return;
         }
+        toast('Calling n8n Prompt Architect…');
+        await saveCopy(sel, true).catch(() => {});
+        const out = await api(`/api/assets/${sel.id}/architect`, { method: 'POST', body: { instruction } });
+        toast(out.architect?.via === 'n8n' ? 'Plan ready · Prompt Architect (n8n)' : (out.architect?.via === 'engine' ? 'n8n did not answer — local engine filled the fields' : 'Prompt Architect did not write fields'));
         viewMarketing();
         return;
       }
@@ -1237,7 +1283,7 @@ async function viewMarketing() {
   const chs = ['instagram', 'tiktok', 'youtube'].map((c) => `<button type="button" class="st-ch ${ch === c ? 'on' : ''}" data-ch="${c}">${c === 'instagram' ? 'Instagram' : c === 'tiktok' ? 'TikTok' : 'YouTube'}</button>`).join('');
   const kindSel = `<select id="prodKind"><option value="png" ${kind === 'png' ? 'selected' : ''}>PNG still</option><option value="mp4" ${kind === 'mp4' ? 'selected' : ''}>MP4 reel</option></select>`;
   const provSel = `<select id="prodProvider">${mediaApis.map((p) => `<option value="${esc(p.id)}" ${state.mktProvider === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
-  const runLabel = mode === 'plan' ? (sel ? 'Save plan' : 'Run plan') : 'Build piece';
+  const runLabel = mode === 'plan' ? 'Run plan' : 'Build piece';
   const refBlock = `
     <label>Jobsite reference</label>
     <label class="st-file">${state.refName ? esc(state.refName) : 'Choose image'}<input id="refFile" type="file" accept="image/*"></label>
@@ -1301,8 +1347,9 @@ async function viewMarketing() {
       </aside>
       <section class="st-stage">
         ${stageBarHtml(sel ? sel.title : 'This week')}
-        ${sel ? pieceMediaHtml(sel) : weekHtml(eco.week, '', byId)}
+        ${sel ? pieceMediaHtml(sel, dir) : weekHtml(eco.week, '', byId)}
         ${pieceActionsHtml(sel, built)}
+        ${sel ? thinkHtml(eco, sel) : ''}
         ${workHtml}
       </section>
       <aside class="st-dock">
@@ -1377,6 +1424,19 @@ async function viewMarketing() {
   };
   bindTake($('btnNewTake'));
   bindTake($('btnTakeDock'));
+  bindTake($('btnTakeHero'));
+  const composeHero = $('btnComposeHero');
+  if (composeHero && sel) composeHero.onclick = async () => {
+    composeHero.disabled = true;
+    composeHero.textContent = 'Building…';
+    state.mktMode = 'build';
+    toast('Composing the roof from n8n fields…');
+    try {
+      await constructAsset(sel, kind);
+      toast('Piece built');
+      goMkt(sel.id);
+    } catch (err) { toast(err.message); composeHero.disabled = false; composeHero.textContent = 'Build this design'; }
+  };
   const gateBtn = $('btnGate');
   if (gateBtn && sel) gateBtn.onclick = async () => {
     gateBtn.disabled = true;
@@ -1710,7 +1770,9 @@ async function viewAutomation() {
     state.wfId = (minds.find((m) => m.key === 'orchestrator' && m.id) || live.find((m) => m.active) || live[0] || {}).id || '';
   }
   const pick = minds.find((m) => m.id === state.wfId) || minds[0] || null;
-  const frame = pick?.id ? `${pick.editorUrl}${pick.editorUrl.includes('?') ? '&' : '?'}embed=1` : '/n8n-live/?embed=1';
+  const editor = pick?.id ? `${pick.editorUrl}${pick.editorUrl.includes('?') ? '&' : '?'}embed=1` : '/n8n-live/?embed=1';
+  const runsUrl = pick?.id ? `/n8n-live/workflow/${encodeURIComponent(pick.id)}/executions?embed=1` : editor;
+  const frame = state.n8nTab === 'runs' ? runsUrl : editor;
   const ex = pick?.id ? await api('/api/n8n/executions?workflowId=' + encodeURIComponent(pick.id)).catch(() => ({ executions: [] })) : { executions: [] };
   const db = eco.database || {};
   const missing = minds.filter((m) => !m.installed).length;
@@ -1725,20 +1787,21 @@ async function viewAutomation() {
         </div>
         <div class="minds-top-actions">
           <button class="btn primary" id="btnAutomate">${missing ? 'Automate — install the team' : 'Refresh the team'}</button>
-          <a class="btn ghost" href="${esc(frame)}" target="_blank" rel="noopener">Open this mind</a>
+          <button class="btn ghost" id="n8nTabEditor">${state.n8nTab === 'runs' ? 'See canvas' : 'Canvas'}</button>
+          <button class="btn ghost" id="n8nTabRuns">${state.n8nTab === 'runs' ? 'Runs · on' : 'See runs'}</button>
+          <a class="btn ghost" href="${esc(editor)}" target="_blank" rel="noopener">Open this mind</a>
           <a class="btn ghost" href="http://127.0.0.1:5678/" target="_blank" rel="noopener">n8n direct</a>
         </div>
       </header>
       <div class="minds-row">
         ${minds.map((m) => `
-          <button type="button" class="mind-card ${m.id && m.id === state.wfId ? 'on' : ''} ${m.installed ? 'in' : 'out'}" data-mind="${esc(m.id || m.key)}" ${m.id ? `data-wf="${esc(m.id)}"` : ''}>
+          <button type="button" class="mind-card ${m.id && m.id === state.wfId ? 'on' : ''} ${m.installed ? 'in' : 'out'}" data-mind="${esc(m.id || m.key)}" ${m.id ? `data-wf="${esc(m.id)}"` : ''} title="${esc(m.does)}">
             <em>${m.active ? 'Live' : m.installed ? 'Off' : 'Missing'}</em>
             <b>${esc(m.title)}</b>
-            <small>${esc(m.does)}</small>
           </button>`).join('')}
       </div>
       <div class="auto-body">
-        <iframe class="auto-frame" title="n8n mind" src="${esc(frame)}" allow="clipboard-read; clipboard-write"></iframe>
+        <iframe class="auto-frame" title="n8n mind" src="${esc(frame)}" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
         <aside class="minds-rail">
           <div class="st-kicker">This mind</div>
           <h3>${esc(pick?.title || 'Not installed')}</h3>
@@ -1767,17 +1830,24 @@ async function viewAutomation() {
         <button class="btn ghost" id="gateGo">Run quality gate</button>
       </div>
     </div>`;
-  $('main').querySelectorAll('[data-wf]').forEach((b) => b.onclick = () => { state.wfId = b.dataset.wf; viewAutomation(); });
+  $('main').querySelectorAll('[data-wf]').forEach((b) => b.onclick = () => { state.wfId = b.dataset.wf; state.n8nTab = 'editor'; viewAutomation(); });
   const bAuto = $('btnAutomate');
   if (bAuto) bAuto.onclick = () => runAutomate(bAuto);
+  const tabEd = $('n8nTabEditor');
+  if (tabEd) tabEd.onclick = () => { state.n8nTab = 'editor'; viewAutomation(); };
+  const tabRuns = $('n8nTabRuns');
+  if (tabRuns) tabRuns.onclick = () => { state.n8nTab = 'runs'; viewAutomation(); };
   $('orchGo').onclick = async () => {
     const request = $('orch').value.trim();
     if (!request) return toast('Write the brief');
     $('orchGo').disabled = true;
+    toast('Floor chief → n8n orchestrator…');
     try {
       const out = await api('/api/n8n/orchestrate', { method: 'POST', body: { request, render: 'png' } });
-      toast(out.ok === false ? 'n8n returned an error' : 'Floor chief fired — it is on the spine');
-      viewAutomation();
+      const assetId = out.reply?.assetId || out.reply?.body?.assetId || out.assetId;
+      toast(out.ok === false ? 'n8n returned an error' : 'Floor chief ran in n8n');
+      if (assetId) goMkt(assetId);
+      else { state.n8nTab = 'runs'; viewAutomation(); }
     } catch (e) { toast(e.message); $('orchGo').disabled = false; }
   };
   $('gateGo').onclick = async () => {

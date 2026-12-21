@@ -1914,9 +1914,16 @@ function dbMap() {
 function listThoughts(limit = 12) {
   return Object.entries(dbState.docs)
     .filter(([k]) => k.startsWith('audit/n8n/events/'))
-    .map(([k, v]) => ({ id: k.slice('audit/n8n/events/'.length), at: v.at, by: v.by, action: v.action, objectId: v.objectId, note: v.detail?.note || '' }))
+    .map(([k, v]) => ({ id: k.slice('audit/n8n/events/'.length), at: v.at, by: v.by, action: v.action, objectId: v.objectId, note: v.detail?.note || v.detail?.summary || '' }))
     .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))
     .slice(0, limit);
+}
+
+function noteThought(by, action, objectId, detail = {}) {
+  const at = new Date().toISOString();
+  const evId = `ev_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  dbState.docs['audit/n8n'] = { lastAt: at };
+  dbState.docs[`audit/n8n/events/${evId}`] = { at, by, action, objectId, detail };
 }
 
 function weekBoard() {
@@ -3329,15 +3336,14 @@ async function runPromptArchitect(assetId, instruction, opts = {}) {
       applyArchitectFields(assetId, pickArchitectFields(reply), { keep, keys: only });
       const n8nOk = r.ok && reply.ok !== false && reply.status !== 'blocked_by_guardrails';
       if (n8nOk) {
-        return rememberArchitect(assetId, {
-          ok: true,
-          via: 'n8n',
-          summary: reply.summaryEs || reply.summary || reply.reply?.summaryEs || '',
-        });
+        const summary = reply.summaryEs || reply.summary || reply.reply?.summaryEs || '';
+        noteThought('prompt-architect', 'architect.n8n', assetId, { summary, instruction: String(instruction || '').slice(0, 180) });
+        return rememberArchitect(assetId, { ok: true, via: 'n8n', summary });
       }
       throw new Error(reply.error || reply.summaryEs || `Prompt Architect HTTP ${r.status}`);
     } catch (e) {
       console.warn('[prompt-architect n8n]', e.message);
+      noteThought('prompt-architect', 'architect.n8n-miss', assetId, { note: e.message });
       dbState.docs[`assets/${assetId}`].architect = { ok: false, via: 'n8n-miss', at: new Date().toISOString(), error: e.message };
     }
   }
@@ -3369,6 +3375,7 @@ space: name an empty area of membrane or sky only. Never write the words logo, b
   const fields = data.fields && typeof data.fields === 'object' ? data.fields : data;
   if (out.status < 400 && fields && typeof fields === 'object') {
     applyArchitectFields(assetId, fields, { keep, keys: only });
+    noteThought('prompt-architect', 'architect.engine', assetId, { summary: data.summaryEs || '', note: 'n8n did not answer; local engine filled the 14 fields' });
     return rememberArchitect(assetId, { ok: true, via: 'engine', summary: data.summaryEs || '' });
   }
   return rememberArchitect(assetId, { ok: false, via: 'seed' });
