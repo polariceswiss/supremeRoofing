@@ -699,19 +699,19 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
     color: #161513;
     border-top: 6px solid #8d1203;
     padding: 16px 32px 18px;
-    display: grid; grid-template-columns: 1fr 220px; column-gap: 28px; row-gap: 8px; align-items: start;
+    display: grid; grid-template-columns: 1fr 300px; column-gap: 24px; row-gap: 8px; align-items: start;
   }
   .head { display: contents; }
   .brand-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
   .rail { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .qr-wrap { position: relative; width: 200px; height: 200px; background: #fff; }
-  .qr { width: 200px; height: 200px; display: block; }
+  .qr-wrap { position: relative; width: 280px; height: 280px; background: #fff; }
+  .qr { width: 280px; height: 280px; display: block; }
   .qr-badge {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    width: 58px; height: 58px; background: #fff;
-    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    width: 92px; height: 58px; background: #fff;
+    display: flex; align-items: center; justify-content: center;
   }
-  .qr-badge img { width: 108px; height: 58px; object-fit: cover; object-position: center; display: block; }
+  .qr-badge img { width: 84px; height: auto; object-fit: contain; display: block; }
   .lic {
     margin-top: 2px; font-size: 16px; font-weight: 800; letter-spacing: 0.06em;
     text-transform: uppercase; color: #161513; text-align: center;
