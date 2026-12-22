@@ -717,9 +717,9 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
   }
   .logo-plate img { height: 118px; width: auto; object-fit: contain; display: block; }
   .mini { width: 200px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .mini img { height: 28px; width: auto; object-fit: contain; display: block; background: #fff; }
+  .mini img { height: 44px; width: auto; object-fit: contain; display: block; background: #fff; }
   .mini b {
-    font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; line-height: 1; letter-spacing: 0.04em; white-space: nowrap;
+    font-family: 'Plus Jakarta Sans', sans-serif; font-size: 20px; line-height: 1; letter-spacing: 0.03em; white-space: nowrap;
     text-transform: uppercase; color: #161513; font-weight: 800;
   }
   .wordmark {
@@ -728,24 +728,24 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
     letter-spacing: 0.04em; text-transform: uppercase; color: #161513;
   }
   .kicker {
-    margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.16em;
+    margin-top: 8px; font-size: 18px; font-weight: 800; letter-spacing: 0.12em;
     text-transform: uppercase; color: #8d1203;
   }
   h1 {
     font-family: Syne, sans-serif;
-    font-size: ${Math.min(hSize, 44)}px; line-height: 1.02; font-weight: 800;
-    letter-spacing: -0.03em; color: #161513;
+    font-size: 48px; line-height: 1.02; font-weight: 800;
+    letter-spacing: -0.03em; color: #161513; margin-top: 14px;
   }
-  .stack { display: flex; gap: 8px; margin-top: 8px; }
+  .stack { display: flex; gap: 8px; margin-top: 12px; }
   .stack span {
-    border: 1px solid #d9d3c8; color: #161513;
-    padding: 6px 9px; font-size: 11px; font-weight: 700;
-    letter-spacing: 0.12em; text-transform: uppercase;
+    border: 1px solid #161513; color: #161513;
+    padding: 8px 12px; font-size: 16px; font-weight: 800;
+    letter-spacing: 0.08em; text-transform: uppercase;
   }
   .note { margin-top: 8px; font-size: 18px; line-height: 1.3; color: #161513; font-weight: 600; max-width: 28em; }
   .foot { grid-column: 1; display: flex; align-items: flex-end; }
-  .phone b { display: block; font-size: 40px; letter-spacing: -0.03em; color: #161513; }
-  .phone span { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: #3f3a34; }
+  .phone b { display: block; font-size: 44px; letter-spacing: -0.03em; color: #161513; }
+  .phone span { display: block; margin-top: 4px; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; color: #161513; }
 </style>
 </head>
 <body>
@@ -758,7 +758,7 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
             ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
             <div>
               <p class="wordmark">Supreme Roofing</p>
-              <div class="kicker">${escHtml(kicker || 'Palatine · Commercial')}</div>
+              <div class="kicker">Commercial &amp; Industrial · Palatine</div>
             </div>
           </div>
           ${headText ? `<h1>${escHtml(headText)}</h1>` : ''}
