@@ -659,10 +659,10 @@ async function fetchCleanPhotorealRoofBuffer(promptText, W = 1080, H = 1350, see
 }
 
 function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
-  const headText = String(headline || 'Condition in writing, before they ask.').trim();
-  const hSize = headText.length > 48 ? 32 : 38;
+  const headText = String(headline || 'Walk in with the photos.').trim();
+  const hSize = headText.length > 42 ? 40 : 52;
   const line = String(cta || 'Free Roof Inspection & Photo Report').replace(/\s*→\s*$/, '');
-  const note = String(subhead || '').replace(/industrial facility director\s*[·•\-]\s*/i, '').trim();
+  const note = String(subhead || 'You forward the report. You keep the decision.').replace(/industrial facility director\s*[·•\-]\s*/i, '').trim();
   return `<!doctype html>
 <html>
 <head>
@@ -672,61 +672,85 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: ${W}px; height: ${H}px; overflow: hidden;
-    background: #f4f1eb;
+    background: #12110f;
     font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
   }
   .canvas { position: relative; width: ${W}px; height: ${H}px; overflow: hidden; }
   .bg-photo {
     position: absolute; left: 0; right: 0; top: 0;
-    width: 100%; height: ${Math.round(H * 0.72)}px;
-    object-fit: cover; object-position: center 28%;
+    width: 100%; height: 100%;
+    object-fit: cover; object-position: center 40%;
   }
-  .bg-fallback { position: absolute; inset: 0; background: #d9d3c8; }
+  .bg-fallback { position: absolute; inset: 0; background: #1c1916; }
   .plate {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
-    height: ${Math.round(H * 0.28)}px;
-    background: #f6f3ee;
-    color: #1c1916;
-    border-top: 4px solid #8d1203;
-    display: grid;
-    grid-template-columns: 150px 1fr 240px;
-    gap: 28px;
-    align-items: center;
-    padding: 0 40px;
+    height: auto;
+    background: #12110f;
+    color: #f6f3ee;
+    border-top: 8px solid #8d1203;
+    padding: 26px 40px 28px;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 22px;
   }
-  .logo-plate { width: 150px; height: 92px; display: flex; align-items: center; justify-content: center; }
-  .logo-plate img { height: 92px; width: auto; object-fit: contain; display: block; }
+  .brand-row { display: flex; align-items: center; gap: 18px; }
+  .logo-plate {
+    width: 92px; height: 92px; background: #fff; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; flex: 0 0 92px;
+  }
+  .logo-plate img { height: 78px; width: auto; object-fit: contain; display: block; }
+  .wordmark {
+    font-family: Syne, sans-serif;
+    font-size: 72px; line-height: 0.86; font-weight: 800;
+    letter-spacing: -0.045em; text-transform: uppercase; color: #f6f3ee;
+  }
   .kicker {
-    font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
-    color: #8d1203; margin-bottom: 8px;
+    margin-top: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.18em;
+    text-transform: uppercase; color: #e7b2a8;
   }
   h1 {
     font-family: Syne, sans-serif;
-    font-size: ${hSize}px; line-height: 1.05; font-weight: 800;
-    letter-spacing: -0.03em; color: #1c1916; max-width: 16em;
+    font-size: ${hSize}px; line-height: 0.98; font-weight: 800;
+    letter-spacing: -0.04em; color: #f6f3ee; max-width: 16em;
   }
-  .note { margin-top: 8px; font-size: 16px; color: #4b463f; font-weight: 500; }
+  .stack { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .stack span {
+    border: 1px solid rgba(246,243,238,0.35);
+    padding: 7px 10px; font-size: 12px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .note { font-size: 16px; color: #d6d0c6; font-weight: 500; max-width: 28em; }
   .meta { text-align: right; }
-  .meta b { display: block; font-size: 22px; letter-spacing: -0.02em; color: #1c1916; }
-  .meta span { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: #4b463f; }
+  .meta b { display: block; font-size: 28px; letter-spacing: -0.03em; color: #fff; }
+  .meta span { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: #d6d0c6; }
 </style>
 </head>
 <body>
   <div class="canvas">
     ${bgDataUri ? `<img class="bg-photo" src="${bgDataUri}" alt="">` : `<div class="bg-fallback"></div>`}
     <div class="plate">
-      ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : '<div></div>'}
       <div>
-        <div class="kicker">${escHtml(kicker || 'Photo report · Palatine')}</div>
-        <h1>${escHtml(headText)}</h1>
-        <p class="note">${escHtml(note || line)}</p>
+        <div class="brand-row">
+          ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
+          <p class="wordmark">Supreme<br>Roofing</p>
+        </div>
+        <div class="kicker">${escHtml(kicker || 'Palatine · Commercial')}</div>
       </div>
-      <div class="meta">
-        <b>(847) 787-7363</b>
-        <span>IL #104.018326</span>
-        <span>supremeroofingus.com</span>
-        <span>${escHtml(line)}</span>
+      <div>
+        <h1>${escHtml(headText)}</h1>
+        <div class="stack">
+          <span>Walk the roof</span>
+          <span>Photo report</span>
+          <span>You decide</span>
+        </div>
+      </div>
+      <div class="foot">
+        <p class="note">${escHtml(note || line)}</p>
+        <div class="meta">
+          <b>(847) 787-7363</b>
+          <span>IL #104.018326</span>
+          <span>supremeroofingus.com</span>
+        </div>
       </div>
     </div>
   </div>
