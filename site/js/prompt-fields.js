@@ -145,7 +145,7 @@ export function mediaPayloadOf(asset, kind, opts = {}) {
     ratio: opts.ratio || (asset.type === 'video' ? '9:16' : '4:5'),
     kicker: eff.kicker,
     headline,
-    subtitle: 'Commercial & industrial roofs · Palatine, IL',
+    subtitle: clipWords(asset.memorable || secVal(asset, 'subject') || '', 110),
     cta,
     prompt,
     referenceFileId: opts.referenceFileId || '',

@@ -27,6 +27,15 @@ import { MINDS_ROSTER, ecosystemBrief, mindContext, auditFields, sightMedia, dir
 import * as NET from './network-review.mjs';
 import * as LEADS from './leads.mjs';
 import * as REPORT from './photo-report.mjs';
+import QRCode from 'qrcode';
+
+const SITE_URL = 'https://supremeroofingus.com';
+const SITE_QR = await QRCode.toDataURL(SITE_URL, {
+  margin: 1,
+  width: 320,
+  errorCorrectionLevel: 'M',
+  color: { dark: '#161513', light: '#FFFFFF' },
+});
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -662,7 +671,7 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
   const headText = String(headline || 'Walk in with the photos.').trim();
   const hSize = headText.length > 42 ? 40 : 52;
   const line = String(cta || 'Free Roof Inspection & Photo Report').replace(/\s*→\s*$/, '');
-  const note = String(subhead || 'You forward the report. You keep the decision.').replace(/industrial facility director\s*[·•\-]\s*/i, '').trim();
+  const note = String(subhead || '').replace(/industrial facility director\s*[·•\-]\s*/i, '').replace(/^commercial & industrial roofs\s*[·•\-]\s*palatine,?\s*il\.?$/i, '').trim();
   return `<!doctype html>
 <html>
 <head>
@@ -692,7 +701,9 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
     padding: 18px 36px 16px;
     display: flex; flex-direction: column; gap: 10px;
   }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
   .brand-row { display: flex; align-items: center; gap: 16px; }
+  .qr { width: 118px; height: 118px; flex: 0 0 118px; background: #fff; }
   .logo-plate {
     height: 84px; background: #fff; display: flex; align-items: center; flex: 0 0 auto;
   }
@@ -717,18 +728,17 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
     padding: 6px 9px; font-size: 11px; font-weight: 700;
     letter-spacing: 0.12em; text-transform: uppercase;
   }
-  .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 2px; }
-  .note { font-size: 15px; color: #3f3a34; font-weight: 500; }
-  .meta { text-align: right; }
-  .meta b { display: block; font-size: 22px; letter-spacing: -0.02em; color: #161513; }
-  .meta span { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: #3f3a34; }
+  .note { margin-top: 8px; font-size: 18px; line-height: 1.3; color: #161513; font-weight: 600; max-width: 28em; }
+  .phone { margin-top: 8px; }
+  .phone b { display: block; font-size: 32px; letter-spacing: -0.03em; color: #161513; }
+  .phone span { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: #3f3a34; }
 </style>
 </head>
 <body>
   <div class="canvas">
     ${bgDataUri ? `<img class="bg-photo" src="${bgDataUri}" alt="">` : `<div class="bg-fallback"></div>`}
     <div class="plate">
-      <div>
+      <div class="top">
         <div class="brand-row">
           ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
           <div>
@@ -736,6 +746,7 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
             <div class="kicker">${escHtml(kicker || 'Palatine · Commercial')}</div>
           </div>
         </div>
+        <img class="qr" src="${SITE_QR}" alt="QR supremeroofingus.com">
       </div>
       <div>
         <h1>${escHtml(headText)}</h1>
@@ -744,10 +755,8 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
           <span>Photo report</span>
           <span>You decide</span>
         </div>
-      </div>
-      <div class="foot">
-        <p class="note">${escHtml(note || line)}</p>
-        <div class="meta">
+        ${note ? `<p class="note">${escHtml(note)}</p>` : ''}
+        <div class="phone">
           <b>(847) 787-7363</b>
           <span>IL #104.018326</span>
           <span>supremeroofingus.com</span>
