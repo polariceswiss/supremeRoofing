@@ -701,16 +701,18 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
     padding: 18px 36px 16px;
     display: flex; flex-direction: column; gap: 10px;
   }
-  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-  .brand-row { display: flex; align-items: center; gap: 16px; }
-  .qr { width: 118px; height: 118px; flex: 0 0 118px; background: #fff; }
-  .logo-plate {
-    height: 84px; background: #fff; display: flex; align-items: center; flex: 0 0 auto;
+  .top {
+    display: grid; grid-template-columns: 1fr 180px; align-items: center; gap: 28px;
   }
-  .logo-plate img { height: 84px; width: auto; object-fit: contain; display: block; }
+  .brand-row { display: flex; align-items: center; gap: 18px; min-width: 0; }
+  .qr { width: 180px; height: 180px; justify-self: end; background: #fff; display: block; }
+  .logo-plate {
+    height: 148px; background: #fff; display: flex; align-items: center; flex: 0 0 auto;
+  }
+  .logo-plate img { height: 148px; width: auto; object-fit: contain; display: block; }
   .wordmark {
     font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 34px; line-height: 1; font-weight: 800;
+    font-size: 42px; line-height: 1; font-weight: 800;
     letter-spacing: 0.04em; text-transform: uppercase; color: #161513;
   }
   .kicker {
@@ -916,7 +918,8 @@ async function falGenerateImage(prompt, { width = 1080, height = 1350 } = {}) {
   const model = String(process.env.FAL_IMAGE_MODEL || 'fal-ai/flux/dev').trim().replace(/^\/+|\/+$/g, '');
   const headers = { Authorization: `Key ${key}`, 'Content-Type': 'application/json' };
   const nano = /nano-banana/i.test(model);
-  const boosted = boostPhotorealPrompt(prompt);
+  const layout = 'Composition instruction: keep the lower portion of the roof simple and uncluttered so a large SR monogram on white and a large square QR code can sit aligned on a white band afterward. Do not paint any logo, letters, numbers, or QR code into the photograph.';
+  const boosted = boostPhotorealPrompt(`${prompt} ${layout}`);
   const input = nano
     ? {
       prompt: boosted.slice(0, 12000),
