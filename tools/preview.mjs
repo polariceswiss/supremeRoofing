@@ -33,7 +33,7 @@ const SITE_URL = 'https://supremeroofingus.com';
 const SITE_QR = await QRCode.toDataURL(SITE_URL, {
   margin: 1,
   width: 320,
-  errorCorrectionLevel: 'M',
+  errorCorrectionLevel: 'H',
   color: { dark: '#161513', light: '#FFFFFF' },
 });
 
@@ -703,7 +703,13 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
   }
   .head { display: grid; grid-template-columns: 1fr 210px; align-items: start; gap: 20px; }
   .brand-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .qr { width: 210px; height: 210px; justify-self: end; background: #fff; display: block; }
+  .qr-wrap { position: relative; width: 210px; height: 210px; justify-self: end; background: #fff; }
+  .qr { width: 210px; height: 210px; display: block; }
+  .qr-logo {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.65);
+    width: 78px; height: 48px; object-fit: cover; object-position: center;
+    background: #fff; padding: 5px;
+  }
   .logo-plate {
     height: 118px; background: #fff; display: flex; align-items: center; flex: 0 0 auto;
   }
@@ -759,9 +765,11 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
             <span>Photo report</span>
             <span>You decide</span>
           </div>
-          ${note ? `<p class="note">${escHtml(note)}</p>` : ''}
         </div>
-        <img class="qr" src="${SITE_QR}" alt="QR supremeroofingus.com">
+        <div class="qr-wrap">
+          <img class="qr" src="${SITE_QR}" alt="QR supremeroofingus.com">
+          ${LOGO_DATA_URI ? `<img class="qr-logo" src="${LOGO_DATA_URI}" alt="SR">` : ''}
+        </div>
       </div>
       <div class="foot">
         <div class="phone">
