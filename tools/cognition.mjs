@@ -160,6 +160,12 @@ export function directorHeuristic(asset = {}) {
     score -= 20;
     issues.push({ code: 'hype', severity: 'block', label: 'Sounds like a storm chaser. Leads in Palatine bounce.' });
   }
+  const scene = String(spec.subject || '');
+  const call = hook + ' ' + String(spec.voice || '') + ' ' + cap;
+  if (/glove|pointing|finger|hand resting|hand on/i.test(scene) && !/call|tenant|blame|hallway|invoice|ownership/i.test(call)) {
+    score -= 18;
+    issues.push({ code: 'no_call', severity: 'warn', label: 'A posed hand on a roof detail is not a reason to call. Show the moment a facility director gets surprised — tenant stain, ownership ask, Monday complaint.' });
+  }
   if (/drain|seam|curb|parapet|tpo|epdm|metal|freeze/i.test(hook + ' ' + (spec.subject || ''))) score += 12;
   else issues.push({ code: 'not_roof', severity: 'warn', label: 'Hook does not name a real roof detail' });
   score = Math.max(8, Math.min(98, score));

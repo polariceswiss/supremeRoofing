@@ -55,13 +55,10 @@ const EDGE_BIN = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
 ].find((p) => existsSync(p)) || '';
 
-const LOGO_MARK_PATH = join(site, 'brand', 'sr-mark.svg');
 const LOGO_JPG_PATH = join(site, 'brand', 'sr-logo-official-800.jpg');
-const LOGO_DATA_URI = existsSync(LOGO_MARK_PATH)
-  ? 'data:image/svg+xml;base64,' + Buffer.from(readFileSync(LOGO_MARK_PATH, 'utf8')).toString('base64')
-  : (existsSync(LOGO_JPG_PATH)
-    ? 'data:image/jpeg;base64,' + readFileSync(LOGO_JPG_PATH).toString('base64')
-    : '');
+const LOGO_DATA_URI = existsSync(LOGO_JPG_PATH)
+  ? 'data:image/jpeg;base64,' + readFileSync(LOGO_JPG_PATH).toString('base64')
+  : '';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -712,7 +709,7 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri, vari
   }
   .scrim-bot {
     position: absolute; left: 0; right: 0; bottom: 0; height: ${variant === 'cta_slate' ? '72%' : '48%'};
-    background: linear-gradient(180deg, transparent 0%, rgba(8,10,14,0.35) 28%, rgba(8,10,14,0.88) 78%, rgba(8,10,14,0.96) 100%);
+    background: linear-gradient(180deg, transparent 0%, rgba(8,10,14,0.2) 18%, rgba(8,10,14,0.82) 62%, rgba(8,10,14,0.96) 100%);
     z-index: 2;
   }
   .top-row {
@@ -725,22 +722,25 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri, vari
   }
   .logo-plate {
     flex: 0 0 auto;
+    width: 220px; height: 132px;
     background: #ffffff;
-    border-radius: 16px;
-    padding: 14px 16px;
-    box-shadow: 0 14px 36px rgba(0,0,0,0.42);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.45);
   }
   .logo-plate img {
-    height: ${isTall ? 108 : 100}px; width: auto; display: block;
+    width: 100%; height: 100%; object-fit: cover; object-position: center;
+    transform: scale(1.28);
+    display: block;
   }
   .brand-txt strong {
     display: block; color: #ffffff; font-family: Syne, sans-serif;
-    font-size: ${isTall ? 34 : 32}px; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase;
+    font-size: ${isTall ? 40 : 38}px; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap;
     text-shadow: 0 4px 22px rgba(0,0,0,0.65);
     line-height: 1.02;
   }
   .brand-txt span {
-    display: block; color: rgba(241,245,249,0.92); font-size: 14px; font-weight: 700;
+    display: block; color: rgba(241,245,249,0.92); font-size: 18px; font-weight: 700;
     letter-spacing: 0.12em; text-transform: uppercase; margin-top: 8px;
     text-shadow: 0 2px 14px rgba(0,0,0,0.55);
   }
@@ -805,7 +805,11 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri, vari
     <div class="scrim-top"></div>
     <div class="scrim-bot"></div>
 
-    <div class="top-row">
+    <div class="top-row" style="justify-content:flex-end">
+      <div class="lic-line">IL #104.018326</div>
+    </div>
+
+    <div class="bottom-stack">
       <div class="brand-lockup">
         ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
         <div class="brand-txt">
@@ -813,10 +817,6 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri, vari
           <span>Palatine, Illinois</span>
         </div>
       </div>
-      <div class="lic-line">IL #104.018326</div>
-    </div>
-
-    <div class="bottom-stack">
       <div class="kicker">${escHtml(kicker || 'COMMERCIAL ROOFING')}</div>
       <h1>${escHtml(headText)}</h1>
       ${showSub ? `<p class="subhead">${escHtml(cleanSub)}</p>` : ''}
