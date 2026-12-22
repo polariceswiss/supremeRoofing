@@ -698,18 +698,22 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
     background: #ffffff;
     color: #161513;
     border-top: 6px solid #8d1203;
-    padding: 18px 36px 16px;
-    display: flex; flex-direction: column; gap: 10px;
+    padding: 16px 32px 18px;
+    display: flex; flex-direction: column; gap: 12px;
   }
-  .top {
-    display: grid; grid-template-columns: 1fr 180px; align-items: center; gap: 28px;
-  }
-  .brand-row { display: flex; align-items: center; gap: 18px; min-width: 0; }
-  .qr { width: 180px; height: 180px; justify-self: end; background: #fff; display: block; }
+  .head { display: grid; grid-template-columns: 1fr 210px; align-items: start; gap: 20px; }
+  .brand-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .qr { width: 210px; height: 210px; justify-self: end; background: #fff; display: block; }
   .logo-plate {
-    height: 148px; background: #fff; display: flex; align-items: center; flex: 0 0 auto;
+    height: 118px; background: #fff; display: flex; align-items: center; flex: 0 0 auto;
   }
-  .logo-plate img { height: 148px; width: auto; object-fit: contain; display: block; }
+  .logo-plate img { height: 118px; width: auto; object-fit: contain; display: block; }
+  .mini { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+  .mini img { height: 52px; width: auto; object-fit: contain; display: block; background: #fff; }
+  .mini b {
+    font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; letter-spacing: 0.04em;
+    text-transform: uppercase; color: #161513;
+  }
   .wordmark {
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 42px; line-height: 1; font-weight: 800;
@@ -731,8 +735,8 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
     letter-spacing: 0.12em; text-transform: uppercase;
   }
   .note { margin-top: 8px; font-size: 18px; line-height: 1.3; color: #161513; font-weight: 600; max-width: 28em; }
-  .phone { margin-top: 8px; }
-  .phone b { display: block; font-size: 32px; letter-spacing: -0.03em; color: #161513; }
+  .foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .phone b { display: block; font-size: 40px; letter-spacing: -0.03em; color: #161513; }
   .phone span { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: #3f3a34; }
 </style>
 </head>
@@ -740,29 +744,32 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
   <div class="canvas">
     ${bgDataUri ? `<img class="bg-photo" src="${bgDataUri}" alt="">` : `<div class="bg-fallback"></div>`}
     <div class="plate">
-      <div class="top">
-        <div class="brand-row">
-          ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
-          <div>
-            <p class="wordmark">Supreme Roofing</p>
-            <div class="kicker">${escHtml(kicker || 'Palatine · Commercial')}</div>
+      <div class="head">
+        <div>
+          <div class="brand-row">
+            ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
+            <div>
+              <p class="wordmark">Supreme Roofing</p>
+              <div class="kicker">${escHtml(kicker || 'Palatine · Commercial')}</div>
+            </div>
           </div>
+          ${headText ? `<h1>${escHtml(headText)}</h1>` : ''}
+          <div class="stack">
+            <span>Walk the roof</span>
+            <span>Photo report</span>
+            <span>You decide</span>
+          </div>
+          ${note ? `<p class="note">${escHtml(note)}</p>` : ''}
         </div>
         <img class="qr" src="${SITE_QR}" alt="QR supremeroofingus.com">
       </div>
-      <div>
-        <h1>${escHtml(headText)}</h1>
-        <div class="stack">
-          <span>Walk the roof</span>
-          <span>Photo report</span>
-          <span>You decide</span>
-        </div>
-        ${note ? `<p class="note">${escHtml(note)}</p>` : ''}
+      <div class="foot">
         <div class="phone">
           <b>(847) 787-7363</b>
           <span>IL #104.018326</span>
           <span>supremeroofingus.com</span>
         </div>
+        ${LOGO_DATA_URI ? `<div class="mini"><img src="${LOGO_DATA_URI}" alt=""><b>Supreme Roofing</b></div>` : ''}
       </div>
     </div>
   </div>
