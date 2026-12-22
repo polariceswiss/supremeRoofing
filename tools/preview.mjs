@@ -31,8 +31,8 @@ import QRCode from 'qrcode';
 
 const SITE_URL = 'https://supremeroofingus.com';
 const SITE_QR = await QRCode.toDataURL(SITE_URL, {
-  margin: 1,
-  width: 320,
+  margin: 2,
+  width: 420,
   errorCorrectionLevel: 'H',
   color: { dark: '#161513', light: '#FFFFFF' },
 });
@@ -699,26 +699,28 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
     color: #161513;
     border-top: 6px solid #8d1203;
     padding: 16px 32px 18px;
-    display: flex; flex-direction: column; gap: 12px;
+    display: grid; grid-template-columns: 1fr 220px; column-gap: 28px; row-gap: 8px; align-items: start;
   }
-  .head { display: grid; grid-template-columns: 1fr 210px; align-items: start; gap: 20px; }
+  .head { display: contents; }
   .brand-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .qr-wrap { position: relative; width: 210px; height: 210px; justify-self: end; background: #fff; }
-  .qr { width: 210px; height: 210px; display: block; }
-  .qr-logo {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.65);
-    width: 78px; height: 48px; object-fit: cover; object-position: center;
-    background: #fff; padding: 5px;
+  .rail { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .qr-wrap { position: relative; width: 200px; height: 200px; background: #fff; }
+  .qr { width: 200px; height: 200px; display: block; }
+  .qr-badge {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 52px; height: 52px; background: #fff;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
+  .qr-badge img { width: 96px; height: 52px; object-fit: cover; object-position: center; display: block; }
   .logo-plate {
     height: 118px; background: #fff; display: flex; align-items: center; flex: 0 0 auto;
   }
   .logo-plate img { height: 118px; width: auto; object-fit: contain; display: block; }
-  .mini { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-  .mini img { height: 52px; width: auto; object-fit: contain; display: block; background: #fff; }
+  .mini { width: 200px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .mini img { height: 28px; width: auto; object-fit: contain; display: block; background: #fff; }
   .mini b {
-    font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; letter-spacing: 0.04em;
-    text-transform: uppercase; color: #161513;
+    font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; line-height: 1; letter-spacing: 0.04em; white-space: nowrap;
+    text-transform: uppercase; color: #161513; font-weight: 800;
   }
   .wordmark {
     font-family: 'Plus Jakarta Sans', sans-serif;
@@ -741,7 +743,7 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
     letter-spacing: 0.12em; text-transform: uppercase;
   }
   .note { margin-top: 8px; font-size: 18px; line-height: 1.3; color: #161513; font-weight: 600; max-width: 28em; }
-  .foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .foot { grid-column: 1; display: flex; align-items: flex-end; }
   .phone b { display: block; font-size: 40px; letter-spacing: -0.03em; color: #161513; }
   .phone span { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: #3f3a34; }
 </style>
@@ -766,9 +768,12 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
             <span>You decide</span>
           </div>
         </div>
-        <div class="qr-wrap">
-          <img class="qr" src="${SITE_QR}" alt="QR supremeroofingus.com">
-          ${LOGO_DATA_URI ? `<img class="qr-logo" src="${LOGO_DATA_URI}" alt="SR">` : ''}
+        <div class="rail">
+          <div class="qr-wrap">
+            <img class="qr" src="${SITE_QR}" alt="QR supremeroofingus.com">
+            ${LOGO_DATA_URI ? `<div class="qr-badge"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
+          </div>
+          ${LOGO_DATA_URI ? `<div class="mini"><img src="${LOGO_DATA_URI}" alt=""><b>Supreme Roofing</b></div>` : ''}
         </div>
       </div>
       <div class="foot">
@@ -777,7 +782,6 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
           <span>IL #104.018326</span>
           <span>supremeroofingus.com</span>
         </div>
-        ${LOGO_DATA_URI ? `<div class="mini"><img src="${LOGO_DATA_URI}" alt=""><b>Supreme Roofing</b></div>` : ''}
       </div>
     </div>
   </div>
