@@ -658,174 +658,75 @@ async function fetchCleanPhotorealRoofBuffer(promptText, W = 1080, H = 1350, see
   return null;
 }
 
-function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri, variant = 'hero' }) {
-  const isTall = H > W * 1.4; // 9:16 Reel
-  const isWide = W > H * 1.2; // 16:9 Wide
-  const padX = isWide ? 56 : 48;
-  const padY = isTall ? 44 : 42;
-  const headText = String(headline || 'Know the condition of your commercial roof before winter.').trim();
-  const hSize = isWide
-    ? (headText.length > 55 ? 44 : 54)
-    : isTall
-      ? (headText.length > 55 ? 48 : 58)
-      : (headText.length > 55 ? 42 : 52);
-  const cleanSub = String(subhead || '')
-    .replace(/industrial facility director\s*[·•\-]\s*/i, '')
-    .replace(/supreme roofing\s*[·•\-]\s*/i, '')
-    .trim();
-  const showSub = cleanSub && !/^palatine/i.test(cleanSub);
-
+function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
+  const headText = String(headline || 'Condition in writing, before they ask.').trim();
+  const hSize = headText.length > 48 ? 32 : 38;
+  const line = String(cta || 'Free Roof Inspection & Photo Report').replace(/\s*→\s*$/, '');
+  const note = String(subhead || '').replace(/industrial facility director\s*[·•\-]\s*/i, '').trim();
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: ${W}px; height: ${H}px; overflow: hidden;
-    background: #0c1018;
+    background: #f4f1eb;
     font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  .canvas {
-    position: relative; width: ${W}px; height: ${H}px; overflow: hidden;
-  }
+  .canvas { position: relative; width: ${W}px; height: ${H}px; overflow: hidden; }
   .bg-photo {
-    position: absolute; inset: 0;
-    width: 100%; height: 100%;
-    object-fit: cover;
-    object-position: center 42%;
-    filter: contrast(1.08) saturate(1.06) brightness(1.02);
+    position: absolute; left: 0; right: 0; top: 0;
+    width: 100%; height: ${Math.round(H * 0.72)}px;
+    object-fit: cover; object-position: center 28%;
   }
-  .bg-fallback {
-    position: absolute; inset: 0;
-    background: linear-gradient(160deg, #1a2230 0%, #0c1018 55%, #161c28 100%);
+  .bg-fallback { position: absolute; inset: 0; background: #d9d3c8; }
+  .plate {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+    height: ${Math.round(H * 0.28)}px;
+    background: #f6f3ee;
+    color: #1c1916;
+    border-top: 4px solid #8d1203;
+    display: grid;
+    grid-template-columns: 150px 1fr 240px;
+    gap: 28px;
+    align-items: center;
+    padding: 0 40px;
   }
-  .scrim-top {
-    position: absolute; left: 0; right: 0; top: 0; height: 22%;
-    background: linear-gradient(180deg, rgba(8,10,14,0.55) 0%, rgba(8,10,14,0.18) 55%, transparent 100%);
-    z-index: 2;
-  }
-  .scrim-bot {
-    position: absolute; left: 0; right: 0; bottom: 0; height: ${variant === 'cta_slate' ? '72%' : '48%'};
-    background: linear-gradient(180deg, transparent 0%, rgba(8,10,14,0.2) 18%, rgba(8,10,14,0.82) 62%, rgba(8,10,14,0.96) 100%);
-    z-index: 2;
-  }
-  .top-row {
-    position: absolute; z-index: 4; left: ${padX}px; right: ${padX}px; top: ${padY - 4}px;
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
-  }
-  .brand-lockup {
-    display: inline-flex; align-items: center; gap: 16px;
-    max-width: 72%;
-  }
-  .logo-plate {
-    flex: 0 0 auto;
-    width: 220px; height: 132px;
-    background: #ffffff;
-    border-radius: 18px;
-    overflow: hidden;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.45);
-  }
-  .logo-plate img {
-    width: 100%; height: 100%; object-fit: cover; object-position: center;
-    transform: scale(1.28);
-    display: block;
-  }
-  .brand-txt strong {
-    display: block; color: #ffffff; font-family: Syne, sans-serif;
-    font-size: ${isTall ? 40 : 38}px; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap;
-    text-shadow: 0 4px 22px rgba(0,0,0,0.65);
-    line-height: 1.02;
-  }
-  .brand-txt span {
-    display: block; color: rgba(241,245,249,0.92); font-size: 18px; font-weight: 700;
-    letter-spacing: 0.12em; text-transform: uppercase; margin-top: 8px;
-    text-shadow: 0 2px 14px rgba(0,0,0,0.55);
-  }
-  .lic-line {
-    color: rgba(248,250,252,0.9); font-size: 12px; font-weight: 700;
-    letter-spacing: 0.08em; text-transform: uppercase;
-    text-shadow: 0 2px 12px rgba(0,0,0,0.55);
-    padding-top: 14px; white-space: nowrap;
-  }
-  .bottom-stack {
-    position: absolute; z-index: 4; left: ${padX}px; right: ${padX}px; bottom: ${padY}px;
-    display: flex; flex-direction: column; gap: 14px;
-  }
+  .logo-plate { width: 150px; height: 92px; display: flex; align-items: center; justify-content: center; }
+  .logo-plate img { height: 92px; width: auto; object-fit: contain; display: block; }
   .kicker {
-    display: inline-flex; align-items: center; gap: 10px; align-self: flex-start;
-    color: #fecaca; font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
-  }
-  .kicker::before {
-    content: ''; width: 22px; height: 2px; background: #8d1203; display: inline-block;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+    color: #8d1203; margin-bottom: 8px;
   }
   h1 {
-    color: #ffffff;
-    font-family: Syne, 'Plus Jakarta Sans', sans-serif;
-    font-size: ${hSize}px;
-    line-height: 1.05;
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    max-width: 94%;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.35), 0 12px 36px rgba(0,0,0,0.45);
+    font-family: Syne, sans-serif;
+    font-size: ${hSize}px; line-height: 1.05; font-weight: 800;
+    letter-spacing: -0.03em; color: #1c1916; max-width: 16em;
   }
-  .subhead {
-    color: rgba(226,232,240,0.92);
-    font-size: ${isTall ? 20 : 18}px;
-    line-height: 1.4;
-    font-weight: 500;
-    max-width: 88%;
-  }
-  .cta-bar {
-    margin-top: 6px;
-    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  }
-  .cta-pill {
-    display: inline-flex; align-items: center; gap: 10px;
-    background: #8d1203; color: #fff;
-    font-size: 16px; font-weight: 700; letter-spacing: -0.01em;
-    padding: 14px 22px; border-radius: 10px;
-    box-shadow: 0 10px 28px rgba(141,18,3,0.45);
-  }
-  .cta-pill b { font-weight: 800; opacity: 0.95; }
-  .contact {
-    text-align: right; color: #f8fafc;
-    font-size: 16px; font-weight: 700; line-height: 1.35;
-  }
-  .contact small {
-    display: block; color: rgba(203,213,225,0.9); font-size: 12px; font-weight: 500; margin-top: 2px;
-  }
+  .note { margin-top: 8px; font-size: 16px; color: #4b463f; font-weight: 500; }
+  .meta { text-align: right; }
+  .meta b { display: block; font-size: 22px; letter-spacing: -0.02em; color: #1c1916; }
+  .meta span { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: #4b463f; }
 </style>
 </head>
 <body>
   <div class="canvas">
     ${bgDataUri ? `<img class="bg-photo" src="${bgDataUri}" alt="">` : `<div class="bg-fallback"></div>`}
-    <div class="scrim-top"></div>
-    <div class="scrim-bot"></div>
-
-    <div class="top-row" style="justify-content:flex-end">
-      <div class="lic-line">IL #104.018326</div>
-    </div>
-
-    <div class="bottom-stack">
-      <div class="brand-lockup">
-        ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
-        <div class="brand-txt">
-          <strong>Supreme Roofing</strong>
-          <span>Palatine, Illinois</span>
-        </div>
+    <div class="plate">
+      ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : '<div></div>'}
+      <div>
+        <div class="kicker">${escHtml(kicker || 'Photo report · Palatine')}</div>
+        <h1>${escHtml(headText)}</h1>
+        <p class="note">${escHtml(note || line)}</p>
       </div>
-      <div class="kicker">${escHtml(kicker || 'COMMERCIAL ROOFING')}</div>
-      <h1>${escHtml(headText)}</h1>
-      ${showSub ? `<p class="subhead">${escHtml(cleanSub)}</p>` : ''}
-      <div class="cta-bar">
-        <div class="cta-pill">${escHtml(cta || 'Free Roof Inspection & Photo Report')} <b>→</b></div>
-        <div class="contact">
-          (847) 787-7363
-          <small>supremeroofingus.com</small>
-        </div>
+      <div class="meta">
+        <b>(847) 787-7363</b>
+        <span>IL #104.018326</span>
+        <span>supremeroofingus.com</span>
+        <span>${escHtml(line)}</span>
       </div>
     </div>
   </div>
