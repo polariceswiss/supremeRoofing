@@ -668,7 +668,7 @@ async function fetchCleanPhotorealRoofBuffer(promptText, W = 1080, H = 1350, see
 }
 
 function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
-  const headText = String(headline || 'Walk in with the photos.').trim();
+  const headText = String(headline || '').trim();
   const hSize = headText.length > 42 ? 40 : 52;
   const line = String(cta || 'Free Roof Inspection & Photo Report').replace(/\s*→\s*$/, '');
   const note = String(subhead || '').replace(/industrial facility director\s*[·•\-]\s*/i, '').replace(/^commercial & industrial roofs\s*[·•\-]\s*palatine,?\s*il\.?$/i, '').trim();
@@ -1078,7 +1078,7 @@ async function handleMediaGenerate(req, res, body) {
       W,
       H,
       headline: body.headline || 'Schedule the inspection before the roof schedules it for you.',
-      subhead: body.subtitle || 'Photo-documented roof condition reports for Illinois commercial & industrial buildings.',
+      subhead: body.subtitle || '',
       kicker: body.kicker || 'COMMERCIAL & INDUSTRIAL ROOFING',
       cta: body.cta || 'Free Roof Inspection & Written Report',
       bgBuffer: rawPhoto?.buffer,
