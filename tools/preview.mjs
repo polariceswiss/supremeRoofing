@@ -708,10 +708,14 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
   .qr { width: 200px; height: 200px; display: block; }
   .qr-badge {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    width: 52px; height: 52px; background: #fff;
+    width: 58px; height: 58px; background: #fff;
     display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
-  .qr-badge img { width: 96px; height: 52px; object-fit: cover; object-position: center; display: block; }
+  .qr-badge img { width: 108px; height: 58px; object-fit: cover; object-position: center; display: block; }
+  .lic {
+    margin-top: 2px; font-size: 16px; font-weight: 800; letter-spacing: 0.06em;
+    text-transform: uppercase; color: #161513; text-align: center;
+  }
   .logo-plate {
     height: 118px; background: #fff; display: flex; align-items: center; flex: 0 0 auto;
   }
@@ -758,7 +762,7 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
             ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
             <div>
               <p class="wordmark">Supreme Roofing</p>
-              <div class="kicker">Commercial &amp; Industrial · Palatine</div>
+              <div class="kicker">Commercial &amp; Industrial</div>
             </div>
           </div>
           ${headText ? `<h1>${escHtml(headText)}</h1>` : ''}
@@ -773,13 +777,12 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
             <img class="qr" src="${SITE_QR}" alt="QR supremeroofingus.com">
             ${LOGO_DATA_URI ? `<div class="qr-badge"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
           </div>
-          ${LOGO_DATA_URI ? `<div class="mini"><img src="${LOGO_DATA_URI}" alt=""><b>Supreme Roofing</b></div>` : ''}
+          <div class="lic">IL #104.018326</div>
         </div>
       </div>
       <div class="foot">
         <div class="phone">
           <b>(847) 787-7363</b>
-          <span>IL #104.018326</span>
           <span>supremeroofingus.com</span>
         </div>
       </div>
