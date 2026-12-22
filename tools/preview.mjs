@@ -672,7 +672,7 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: ${W}px; height: ${H}px; overflow: hidden;
-    background: #12110f;
+    background: #ffffff;
     font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -686,43 +686,42 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
   .plate {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
     height: auto;
-    background: #12110f;
-    color: #f6f3ee;
-    border-top: 8px solid #8d1203;
-    padding: 26px 40px 28px;
-    display: flex; flex-direction: column; justify-content: flex-start; gap: 22px;
+    background: #ffffff;
+    color: #161513;
+    border-top: 6px solid #8d1203;
+    padding: 18px 36px 16px;
+    display: flex; flex-direction: column; gap: 10px;
   }
-  .brand-row { display: flex; align-items: center; gap: 18px; }
+  .brand-row { display: flex; align-items: center; gap: 16px; }
   .logo-plate {
-    width: 92px; height: 92px; background: #fff; border-radius: 10px;
-    display: flex; align-items: center; justify-content: center; flex: 0 0 92px;
+    height: 84px; background: #fff; display: flex; align-items: center; flex: 0 0 auto;
   }
-  .logo-plate img { height: 78px; width: auto; object-fit: contain; display: block; }
+  .logo-plate img { height: 84px; width: auto; object-fit: contain; display: block; }
   .wordmark {
-    font-family: Syne, sans-serif;
-    font-size: 72px; line-height: 0.86; font-weight: 800;
-    letter-spacing: -0.045em; text-transform: uppercase; color: #f6f3ee;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 34px; line-height: 1; font-weight: 800;
+    letter-spacing: 0.04em; text-transform: uppercase; color: #161513;
   }
   .kicker {
-    margin-top: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.18em;
-    text-transform: uppercase; color: #e7b2a8;
+    margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.16em;
+    text-transform: uppercase; color: #8d1203;
   }
   h1 {
     font-family: Syne, sans-serif;
-    font-size: ${hSize}px; line-height: 0.98; font-weight: 800;
-    letter-spacing: -0.04em; color: #f6f3ee; max-width: 16em;
+    font-size: ${Math.min(hSize, 44)}px; line-height: 1.02; font-weight: 800;
+    letter-spacing: -0.03em; color: #161513;
   }
-  .stack { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .stack { display: flex; gap: 8px; margin-top: 8px; }
   .stack span {
-    border: 1px solid rgba(246,243,238,0.35);
-    padding: 7px 10px; font-size: 12px; font-weight: 700;
+    border: 1px solid #d9d3c8; color: #161513;
+    padding: 6px 9px; font-size: 11px; font-weight: 700;
     letter-spacing: 0.12em; text-transform: uppercase;
   }
-  .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
-  .note { font-size: 16px; color: #d6d0c6; font-weight: 500; max-width: 28em; }
+  .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 2px; }
+  .note { font-size: 15px; color: #3f3a34; font-weight: 500; }
   .meta { text-align: right; }
-  .meta b { display: block; font-size: 28px; letter-spacing: -0.03em; color: #fff; }
-  .meta span { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: #d6d0c6; }
+  .meta b { display: block; font-size: 22px; letter-spacing: -0.02em; color: #161513; }
+  .meta span { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: #3f3a34; }
 </style>
 </head>
 <body>
@@ -732,9 +731,11 @@ function buildAdCardHtml({ W, H, headline, subhead, kicker, cta, bgDataUri }) {
       <div>
         <div class="brand-row">
           ${LOGO_DATA_URI ? `<div class="logo-plate"><img src="${LOGO_DATA_URI}" alt="SR"></div>` : ''}
-          <p class="wordmark">Supreme<br>Roofing</p>
+          <div>
+            <p class="wordmark">Supreme Roofing</p>
+            <div class="kicker">${escHtml(kicker || 'Palatine · Commercial')}</div>
+          </div>
         </div>
-        <div class="kicker">${escHtml(kicker || 'Palatine · Commercial')}</div>
       </div>
       <div>
         <h1>${escHtml(headText)}</h1>
